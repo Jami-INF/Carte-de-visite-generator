@@ -106,13 +106,23 @@ export default function App() {
             n'est envoyée en ligne.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleReset}
-          className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-red-300 hover:text-red-600"
-        >
-          Réinitialiser
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Lien relatif : vaut aussi bien en local qu'une fois publié
+              sous le préfixe du dépôt sur GitHub Pages. */}
+          <a
+            href="qr-3d/"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-sky-400 hover:text-sky-700"
+          >
+            QR code 3D
+          </a>
+          <button
+            type="button"
+            onClick={handleReset}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-red-300 hover:text-red-600"
+          >
+            Réinitialiser
+          </button>
+        </div>
       </header>
 
       {/* Mobile : empilé — Desktop : côte à côte */}

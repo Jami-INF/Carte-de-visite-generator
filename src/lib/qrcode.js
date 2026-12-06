@@ -1,29 +1,10 @@
 import QRCode from 'qrcode';
+import { buildVCard, normalizeUrl } from './qr/payload.js';
 
-// Construit une vCard 3.0 à partir des données du formulaire.
-export function buildVCard(data) {
-  const lines = [
-    'BEGIN:VCARD',
-    'VERSION:3.0',
-    `N:${data.lastName || ''};${data.firstName || ''};;;`,
-    `FN:${[data.firstName, data.lastName].filter(Boolean).join(' ')}`,
-  ];
-  if (data.company) lines.push(`ORG:${data.company}`);
-  if (data.role) lines.push(`TITLE:${data.role}`);
-  if (data.phone) lines.push(`TEL;TYPE=CELL:${data.phone}`);
-  if (data.email) lines.push(`EMAIL:${data.email}`);
-  if (data.website) lines.push(`URL:${data.website}`);
-  if (data.address) lines.push(`ADR;TYPE=WORK:;;${data.address};;;;`);
-  lines.push('END:VCARD');
-  return lines.join('\n');
-}
-
-// Normalise l'URL du site (ajoute https:// si absent) pour un QR scannable.
-export function normalizeUrl(url) {
-  const trimmed = (url || '').trim();
-  if (!trimmed) return '';
-  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-}
+// Rendu du QR code en image, pour le PDF de la carte de visite.
+// La construction du *contenu* vit dans ./qr/payload.js, partagée avec le
+// générateur de QR 3D. Ces deux ré-exports gardent les anciens imports valides.
+export { buildVCard, normalizeUrl };
 
 // Construit le contenu du QR selon le mode choisi.
 // - vcard : contact complet (dense → beaucoup de modules)
