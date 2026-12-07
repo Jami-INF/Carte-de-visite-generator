@@ -67,6 +67,9 @@ export function standProfile({
   slotW,
   slotDepth,
   tiltDeg = 15,
+  slotCenter = length / 2,
+  bevel = 0,
+  ramp = false,
 }) {
   const a = (tiltDeg * Math.PI) / 180;
   const sin = Math.sin(a);
@@ -76,7 +79,7 @@ export function standProfile({
   // coupent la face supérieure en xL et xR. L'écart en haut vaut donc
   // slotW / cos(a), pas slotW.
   const span = slotW / cos;
-  const xR = length / 2 + span / 2;
+  const xR = slotCenter + span / 2;
   const xL = xR - span;
 
   // Descente le long de la paroi droite, puis fond perpendiculaire à la
@@ -84,15 +87,25 @@ export function standProfile({
   const p1 = [xR + slotDepth * sin, height - slotDepth * cos];
   const p2 = [p1[0] - slotW * cos, p1[1] - slotW * sin];
 
+  if (ramp) return [
+    [0, bevel], [bevel, 0], [length - bevel, 0], [length, bevel],
+    [length, 3 - bevel], [length - bevel, 3], [length - 3, 3],
+    [xR + 3, height], [xR, height], p1, p2, [xL, height],
+    [xL - 3, height], [3, 3], [bevel, 3], [0, 3 - bevel],
+  ];
   return [
-    [0, 0],
-    [length, 0],
-    [length, height],
+    [0, bevel],
+    [bevel, 0],
+    [length - bevel, 0],
+    [length, bevel],
+    [length, height - bevel],
+    [length - bevel, height],
     [xR, height],
     p1,
     p2,
     [xL, height],
-    [0, height],
+    [bevel, height],
+    [0, height - bevel],
   ];
 }
 

@@ -6,9 +6,28 @@
 
 // Normalise l'URL (ajoute https:// si absent) pour un QR scannable.
 export function normalizeUrl(url) {
-  const trimmed = (url || '').trim();
+  const trimmed = String(url ?? '').trim();
   if (!trimmed) return '';
-  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  if (/^[a-z][a-z\d+.-]*:/i.test(trimmed) && !/^https?:\/\//i.test(trimmed)) return '';
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+    if (!parsed.hostname || parsed.username || parsed.password || /\s/.test(trimmed)) return '';
+    return parsed.href;
+  } catch { return ''; }
+}
+
+const vText = (value) => String(value ?? '').replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,');
+function vLines(lines) {
+  return lines.map((line) => {
+    let folded = '', bytes = 0;
+    for (const char of line) {
+      const length = new TextEncoder().encode(char).length;
+      if (bytes + length > 75) { folded += '\r\n '; bytes = 1; }
+      folded += char;
+      bytes += length;
+    }
+    return folded;
+  }).join('\r\n');
 }
 
 // Construit une vCard 3.0 à partir des données du formulaire de carte.
@@ -16,17 +35,18 @@ export function buildVCard(data) {
   const lines = [
     'BEGIN:VCARD',
     'VERSION:3.0',
-    `N:${data.lastName || ''};${data.firstName || ''};;;`,
-    `FN:${[data.firstName, data.lastName].filter(Boolean).join(' ')}`,
+    `N:${vText(data.lastName)};${vText(data.firstName)};;;`,
+    `FN:${vText([data.firstName, data.lastName].filter(Boolean).join(' '))}`,
   ];
-  if (data.company) lines.push(`ORG:${data.company}`);
-  if (data.role) lines.push(`TITLE:${data.role}`);
-  if (data.phone) lines.push(`TEL;TYPE=CELL:${data.phone}`);
-  if (data.email) lines.push(`EMAIL:${data.email}`);
-  if (data.website) lines.push(`URL:${data.website}`);
-  if (data.address) lines.push(`ADR;TYPE=WORK:;;${data.address};;;;`);
+  if (data.company) lines.push(`ORG:${vText(data.company)}`);
+  if (data.role) lines.push(`TITLE:${vText(data.role)}`);
+  if (data.phone) lines.push(`TEL;TYPE=CELL:${vText(data.phone)}`);
+  if (data.email) lines.push(`EMAIL:${vText(data.email)}`);
+  const website = normalizeUrl(data.website);
+  if (website) lines.push(`URL:${website}`);
+  if (data.address) lines.push(`ADR;TYPE=WORK:;;${vText(data.address)};;;;`);
   lines.push('END:VCARD');
-  return lines.join('\n');
+  return vLines(lines);
 }
 
 // vCard réduite au strict nécessaire : en 3D, une vCard complète donne une
@@ -36,12 +56,13 @@ export function buildShortVCard({ firstName, lastName, phone, email }) {
   const lines = [
     'BEGIN:VCARD',
     'VERSION:3.0',
-    `FN:${[firstName, lastName].filter(Boolean).join(' ')}`,
+    `N:${vText(lastName)};${vText(firstName)};;;`,
+    `FN:${vText([firstName, lastName].filter(Boolean).join(' '))}`,
   ];
-  if (phone) lines.push(`TEL:${phone}`);
-  if (email) lines.push(`EMAIL:${email}`);
+  if (phone) lines.push(`TEL:${vText(phone)}`);
+  if (email) lines.push(`EMAIL:${vText(email)}`);
   lines.push('END:VCARD');
-  return lines.join('\n');
+  return vLines(lines);
 }
 
 // --- Wifi -----------------------------------------------------------------
@@ -56,6 +77,7 @@ function escapeWifi(value) {
 // hexa brute : les guillemets lèvent l'ambiguïté.
 function quoteIfHex(value) {
   const s = String(value ?? '');
+  if (/^[0-9a-f]{64}$/i.test(s)) return s;
   return /^[0-9a-fA-F]+$/.test(s) && s.length >= 8 ? `"${s}"` : escapeWifi(s);
 }
 
@@ -100,8 +122,33 @@ export function buildEmail({ email, subject, body }) {
 export function buildGeo({ lat, lon }) {
   const a = Number(lat);
   const b = Number(lon);
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return '';
+  if (lat === '' || lon === '' || !Number.isFinite(a) || !Number.isFinite(b) || Math.abs(a) > 90 || Math.abs(b) > 180) return '';
   return `geo:${a},${b}`;
+}
+
+export function payloadErrors(kind, fields) {
+  const errors = [];
+  if (['tel', 'sms', 'vcard'].includes(kind) && (fields.phone || kind !== 'vcard')) {
+    const digits = String(fields.phone ?? '').replace(/[\s().-]/g, '');
+    if (!/^\+?\d{3,20}$/.test(digits)) errors.push('Renseignez un numéro de téléphone valide, avec son indicatif si nécessaire.');
+  }
+  if (['email', 'vcard'].includes(kind) && (fields.email || kind === 'email')) {
+    if (!/^[^\s@?#&]+@[^\s@?#&]+\.[^\s@?#&]+$/.test(fields.email ?? '')) errors.push('Renseignez une adresse email valide.');
+  }
+  if (kind === 'url' && !normalizeUrl(fields.url)) errors.push('Renseignez une adresse web valide (http ou https).');
+  if (kind === 'wifi') {
+    const bytes = new TextEncoder().encode(fields.ssid ?? '').length;
+    if (bytes < 1 || bytes > 32) errors.push('Le nom du réseau wifi doit contenir de 1 à 32 octets.');
+    if (fields.type === 'WEP') {
+      if (!fields.password) errors.push('Renseignez la clé de ce réseau WEP.');
+    } else if (fields.type !== 'nopass') {
+      const pass = fields.password ?? '';
+      if ((pass.length < 8 || pass.length > 63) && !/^[0-9a-f]{64}$/i.test(pass)) errors.push('Renseignez le mot de passe wifi : 8 à 63 caractères, ou une clé hexadécimale de 64 caractères.');
+    }
+  }
+  if (kind === 'vcard' && (!(fields.firstName || fields.lastName) || !(fields.phone || fields.email))) errors.push('Renseignez un nom et au moins un téléphone ou un email.');
+  if (kind === 'geo' && !buildGeo(fields)) errors.push('Latitude entre −90 et 90, longitude entre −180 et 180.');
+  return errors;
 }
 
 // --- Aiguillage -----------------------------------------------------------

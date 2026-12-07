@@ -15,6 +15,9 @@ export async function buildDecoration(zone) {
     const texte = (zone.text ?? '').trim();
     if (!texte) return null;
     const police = await loadFont(zone.font);
+    const missing = [...new Set([...texte].filter((c) => !/\s/.test(c) && police.charToGlyphIndex(c) === 0))];
+    if (missing.length) throw new Error(`Caractère non disponible dans cette police : ${missing.join(' ')}. Remplacez-le avant l’export.`);
+    if (!Number.isFinite(zone.size) || zone.size < 3 || zone.size > 24 || !Number.isFinite(zone.spacing) || zone.spacing < 0 || zone.spacing > 3) throw new Error('Taille de texte ou interlettrage invalide.');
     const solids = textToSolids(police, texte, {
       sizeMm: zone.size,
       spacingMm: zone.spacing ?? 0,
@@ -65,6 +68,7 @@ export async function buildDecoration(zone) {
 // Lecture d'un fichier image en Data URL, pour pouvoir le conserver entre
 // deux visites sans jamais l'envoyer nulle part.
 export function fileToDataUrl(file) {
+  if (file.size > 2 * 1024 * 1024) return Promise.reject(new Error('Image trop lourde : 2 Mo maximum.'));
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);

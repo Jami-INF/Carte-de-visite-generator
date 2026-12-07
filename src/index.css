@@ -1,1 +1,27 @@
 @import "tailwindcss";
+
+@layer components {
+  .qr-button {
+    @apply rounded-lg border border-stone-200 bg-white px-3 py-2 text-slate-600 transition hover:border-teal-500 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .qr-input {
+    @apply w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100;
+  }
+}
+
+@layer components {
+  /* Bloc repliable : même cadre que les sections ouvertes, sans le
+     triangle natif qui jure avec le reste. */
+  .qr-repli {
+    @apply rounded-xl border border-stone-200 bg-white p-4 shadow-sm;
+  }
+  .qr-repli > summary {
+    list-style: none;
+  }
+  .qr-repli > summary::-webkit-details-marker {
+    display: none;
+  }
+  .qr-repli > summary:focus-visible {
+    @apply outline-2 outline-offset-4 outline-teal-700;
+  }
+}

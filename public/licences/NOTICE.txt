@@ -1,0 +1,19 @@
+Atelier QR 3D — composants et polices
+
+La géométrie des plaques est générée par le code de l’application.
+Les éventuels logos importés restent sous les droits de leurs auteurs.
+
+Polices effectivement embarquées :
+- Inter : Copyright 2016 The Inter Project Authors — OFL 1.1. Voir Inter-OFL.txt.
+- Archivo Black : Copyright 2017 The Archivo Black Project Authors — OFL 1.1. Voir Archivo-Black-OFL.txt.
+- Roboto Condensed : Copyright 2011 Google Inc. — le TTF embarqué référence Apache 2.0. Voir Roboto-Condensed-Apache-2.0.txt.
+
+Bibliothèques du générateur 3D :
+- Manifold : Apache 2.0 ; Manifold-Apache-2.0.txt.
+- Three.js : MIT ; Three-MIT.txt.
+- earcut : ISC ; Earcut-ISC.txt.
+- fflate : MIT ; Fflate-MIT.txt.
+- opentype.js : MIT ; Opentype-MIT.txt.
+- node-qrcode : MIT ; QRCode-MIT.txt.
+
+Les fichiers de licence correspondants sont livrés à côté de cette notice.

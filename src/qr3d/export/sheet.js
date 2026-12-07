@@ -1,59 +1,76 @@
 import { MODELS, MODES } from '../geometry/params.js';
-
-// Fiche d'impression : tout ce qu'il faut savoir pour sortir la pièce, y
-// compris la hauteur EXACTE du changement de filament. C'est la pièce
-// d'information qui fait la différence entre un QR qui se scanne et un
-// bloc de plastique.
-
 const fmt = (n, d = 1) => Number(n).toFixed(d).replace('.', ',');
 
-export function buildPrintSheet({ kind, mode, info, colors, payloadKind }) {
-  const model = MODELS[kind]?.label ?? kind;
-  const lines = [];
-
-  lines.push(`MODÈLE 3D QR CODE — FICHE D'IMPRESSION`);
-  lines.push(`${'='.repeat(46)}`);
-  lines.push('');
-  lines.push(`Modèle            ${model}`);
-  lines.push(`Rendu             ${MODES[mode]?.label ?? mode}`);
-  lines.push(`Contenu encodé    ${payloadKind}`);
-  lines.push('');
-  lines.push(`DIMENSIONS`);
-  lines.push(`Plaque            ${fmt(info.plateW)} × ${fmt(info.plateH)} × ${fmt(info.totalHeight, 2)} mm`);
-  lines.push(`Côté de module    ${fmt(info.module, 2)} mm`);
-  lines.push(`Matrice           ${info.matrixSize} × ${info.matrixSize} modules (version ${info.version}, correction ${info.ecc})`);
-  lines.push(`Matière estimée   ${fmt(info.volumeCm3, 2)} cm³`);
+export function buildPrintSheet({ kind, mode, info, colors, payloadKind, projectName }) {
+  const firstColor = mode === 'grave' ? colors.dark : colors.light;
+  const secondColor = mode === 'grave' ? colors.light : colors.dark;
+  const lines = [
+    'ATELIER QR 3D — JAMI', 'DOSSIER DE FABRICATION', '='.repeat(46), '',
+    `Référence         ${projectName || 'Sans référence'}`,
+    `Objet             ${MODELS[kind]?.label ?? kind}`,
+    `Finition          ${MODES[mode]?.label ?? mode}`,
+    `Usage du QR       ${payloadKind}`, '',
+    'DIMENSIONS ET ACCESSOIRES',
+    `Plaque            ${fmt(info.plateW)} × ${fmt(info.plateH)} × ${fmt(info.totalHeight, 2)} mm`,
+    `Module            ${fmt(info.module, 2)} mm`,
+    `Matrice           ${info.matrixSize} × ${info.matrixSize}, version ${info.version}, correction ${info.ecc}`,
+  ];
   if (info.stand) {
-    lines.push(`Socle             ${fmt(info.stand[0])} × ${fmt(info.stand[1])} × ${fmt(info.stand[2])} mm`);
+    lines.push(`Socle séparé      ${info.stand.map((v) => fmt(v)).join(' × ')} mm`);
+    lines.push(`Rainure           ${fmt(info.assembly.slot, 2)} mm, insertion ${fmt(info.assembly.insertion)} mm`);
+    lines.push('Montage            Insérer la plaque dans la rainure, QR vers l’avant.');
+    lines.push('                   La bande inférieure reste dans le pied, hors du QR.');
+    lines.push('                   Le socle peut être conservé pour remplacer la plaque.');
   }
-  lines.push('');
-  lines.push(`IMPRESSION`);
-  lines.push(`Hauteur de couche ${fmt(info.layerHeight, 2)} mm`);
-  lines.push(`Buse              0,4 mm`);
-  lines.push(`Supports          aucun — la pièce est posée à plat`);
-  lines.push(`Remplissage       15 % suffit`);
-  lines.push('');
-  lines.push(`CHANGEMENT DE FILAMENT — UN SEUL`);
-  lines.push(`À z = ${fmt(info.changeZ, 2)} mm, soit au début de la couche ${info.changeLayer}.`);
-
-  if (mode === 'relief') {
-    lines.push(`  couches 1 à ${info.changeLayer - 1} : ${colors.light} (plaque)`);
-    lines.push(`  à partir de ${info.changeLayer} : ${colors.dark} (modules)`);
-  } else {
-    lines.push(`  couches 1 à ${info.changeLayer - 1} : ${colors.dark} (socle)`);
-    lines.push(`  à partir de ${info.changeLayer} : ${colors.light} (surface)`);
+  if (info.magnets) {
+    const m = info.magnets;
+    lines.push(`Aimants à prévoir ${m.count} × Ø ${fmt(m.diameter)} × ${fmt(m.depth)} mm`);
+    lines.push(`Logements         Ø ${fmt(m.pocketDiameter)} mm ; vérifier l’ajustement avant collage.`);
+    lines.push('                   Employer une colle adaptée aux matériaux.');
   }
-  lines.push('');
-  lines.push(`Sans AMS : insérer une pause à cette hauteur et changer la`);
-  lines.push(`bobine à la main. Avec AMS : affecter les deux objets du 3MF.`);
-  lines.push('');
-  lines.push(`POURQUOI DEUX COULEURS SONT OBLIGATOIRES`);
-  lines.push(`Un téléphone lit une différence de luminosité, pas un relief.`);
-  lines.push(`Imprimé dans une seule couleur, ce code ne se scannera pas.`);
-  lines.push('');
-  lines.push(`AVANT D'IMPRIMER`);
-  lines.push(`Scanner l'aperçu plat à l'écran avec un téléphone : si le code`);
-  lines.push(`ne passe pas sur l'écran, il ne passera pas sur la plaque.`);
-
+  if (info.mounting) lines.push(`Fixation murale   ${info.mounting.count} trous Ø ${fmt(info.mounting.diameter)} mm, entraxe ${fmt(info.mounting.distance)} mm. Vis/chevilles adaptées au mur.`);
+  if (info.signature) lines.push(`Signature au dos  ${info.signature.text} — ${fmt(info.signature.width)} × ${fmt(info.signature.height)} mm, profondeur ${fmt(info.signature.depth, 2)} mm`);
+  lines.push('', 'RÉGLAGES À REPORTER DANS LE TRANCHEUR',
+    'Machine visée     Bambu A1, buse 0,4 mm. Aucun G-code fourni.',
+    'Matière           PLA contrasté ; ajuster les températures au filament utilisé.',
+    `Hauteur courante  ${fmt(info.layerHeight, 2)} mm`,
+    `Première couche   ${fmt(info.firstLayerHeight ?? info.layerHeight, 2)} mm — doit correspondre à ce calcul.`,
+    'Orientation       Plaque à plat, QR vers le haut. Socle dans un travail séparé.',
+    'Base indicative   4 parois, remplissage 20 %, à adapter au résultat attendu.',
+    'Supports          Pas de supports prévus ; contrôler les ponts des poches au dos.', '',
+    'UN CHANGEMENT DE FILAMENT POUR LA PLAQUE',
+    `Couches 1 à ${info.changeLayer - 1} : ${firstColor}.`,
+    `La dernière couche de cette couleur se termine à z = ${fmt(info.changeZ, 2)} mm.`,
+    `Changer AVANT la couche ${info.changeLayer}, dont la face supérieure sera à z = ${fmt(info.changeZ + info.layerHeight, 2)} mm.`,
+    `À partir de la couche ${info.changeLayer} : ${secondColor}.`,
+    'Sans AMS : ajouter la pause/changement avant cette couche dans le trancheur.',
+    'Avec AMS : vérifier la correspondance des deux composants et des bobines.',
+    'Ne pas utiliser des couches adaptatives pour conserver ce calcul.', '',
+    'CONTENU DU DOSSIER',
+    '3MF de la plaque : assemblage aligné, deux couleurs visuelles.',
+    'STL clair et sombre : même origine ; importer comme pièces d’un seul objet.',
+    'STL complet : une géométrie unie ; utiliser le changement de couleur ci-dessus.',
+    'STL du socle, le cas échéant : à imprimer séparément, dans une seule couleur.',
+    'Aperçu SVG : face vectorielle du maillage, pas une photo de produit.',
+    'Contrôle JSON : vérifications numériques des maillages, sans essai physique.', '',
+    'CONTRÔLE DE LA COMMANDE',
+    '1. Faire valider les textes, couleurs, dimensions et destination du QR.',
+    '2. Scanner l’aperçu avec un téléphone ; vérifier qu’il ouvre le bon contenu.',
+    '3. Contrôler le tranchage : deux couleurs, QR dégagé, pause au bon endroit.',
+    '4. Après impression, vérifier le scan de face et en biais, puis les fixations.',
+    '5. Pour un présentoir : vérifier l’insertion et la stabilité sur le comptoir.', '',
+    'UTILISATION ET ENTRETIEN',
+    'Prévu pour un usage intérieur. Éviter la chaleur et le soleil prolongé.',
+    'Nettoyer avec un chiffon doux légèrement humide, sans solvant.',
+    'Pas de revendication d’étanchéité, de tenue extérieure ou de charge.', '',
+    'CONFIDENTIALITÉ',
+    'Le QR et les fichiers de fabrication contiennent les informations encodées.',
+    'Un QR wifi contient le mot de passe : garder ces fichiers privés.',
+    'La destination du QR doit rester accessible ; aucun service de redirection fourni.', '',
+    'GÉOMÉTRIE',
+    `Volume géométrique : ${fmt(info.volumeCm3, 2)} cm³ (pas la consommation de filament).`,
+    `Moteur : ${info.kernel ?? 'non renseigné'}.`,
+    'Les contrôles numériques ne remplacent pas un contrôle sur la pièce imprimée.',
+  );
   return lines.join('\n');
 }

@@ -25,6 +25,8 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 //    (voir src/pdf/fonts.js), donc la même CSP le casserait.
 const CSP =
   "default-src 'self'; " +
+  "script-src 'self' 'wasm-unsafe-eval'; " +
+  "worker-src 'self'; " +
   "style-src 'self' 'unsafe-inline'; " +
   'img-src ' + "'self'" + ' data: blob:; ' +
   "connect-src 'none'; " +
@@ -49,6 +51,7 @@ const cspQr3d = {
 export default defineConfig(({ command }) => ({
   base: command === 'build' && repo ? `/${repo}/` : '/',
   plugins: [react(), tailwindcss(), cspQr3d],
+  worker: { format: 'es' },
   build: {
     rollupOptions: {
       // Deux applications indépendantes dans un seul déploiement. Chacune a

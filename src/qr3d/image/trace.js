@@ -24,6 +24,14 @@ function chargerImage(url) {
   });
 }
 
+export function bitmapDimensions(widthMm, sourceW, sourceH, pxPerMm = 12) {
+  if (sourceW <= 0 || sourceH <= 0 || !Number.isFinite(sourceW / sourceH) || sourceW / sourceH > 50 || sourceH / sourceW > 50) throw new Error('Logo trop allongé : recadrez l’image autour de son dessin.');
+  const fit = Math.min(1, 1200 / (widthMm * pxPerMm), 1200 / (widthMm * pxPerMm * sourceH / sourceW));
+  const w = Math.max(1, Math.round(widthMm * pxPerMm * fit));
+  const h = Math.max(1, Math.round(w * sourceH / sourceW));
+  return { w, h, pxPerMm: w / widthMm };
+}
+
 /**
  * Fichier image → grille binaire.
  *
@@ -49,8 +57,10 @@ export async function fileToBitmap(
   const sourceW = img.naturalWidth || 512;
   const sourceH = img.naturalHeight || 512;
 
-  const w = Math.max(8, Math.min(1200, Math.round(widthMm * pxPerMm)));
-  const h = Math.max(8, Math.min(1200, Math.round((w * sourceH) / sourceW)));
+  if (!Number.isFinite(widthMm) || widthMm < 8 || widthMm > 100 || !Number.isFinite(thickenMm) || thickenMm < 0 || thickenMm > 2 || !Number.isFinite(threshold) || threshold < 0 || threshold > 1) throw new Error('Dimensions ou seuil du logo invalides.');
+  const { w, h, pxPerMm: effectivePxPerMm } = bitmapDimensions(widthMm, sourceW, sourceH, pxPerMm);
+  // La résolution change pour conserver le rapport d'aspect. Un pixel
+  // doit garder la même taille en mm en X et en Y.
 
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -88,9 +98,9 @@ export async function fileToBitmap(
     grid[i] = plein !== invert ? 1 : 0;
   }
 
-  if (thickenMm > 0) grid = dilate(grid, w, h, (thickenMm / 2) * pxPerMm);
+  if (thickenMm > 0) grid = dilate(grid, w, h, (thickenMm / 2) * effectivePxPerMm);
 
-  return { grid, w, h, pxPerMm, mode: effectif };
+  return { grid, w, h, pxPerMm: effectivePxPerMm, mode: effectif };
 }
 
 /**
@@ -171,6 +181,7 @@ export function bitmapToSolids({ grid, w, h, pxPerMm }, { toleranceMm = 0.08 } =
   const propre = fillDiagonalPinches(grid, w, h);
   const bruts = bitmapToContours(propre, w, h);
   if (!bruts.length) return null;
+  if (bruts.length > 500 || bruts.reduce((n, c) => n + c.length, 0) > 40000) throw new Error('Logo trop détaillé pour une impression nette. Utilisez un dessin monochrome plus simple.');
 
   const tolerancePx = Math.max(0.35, toleranceMm * pxPerMm);
   const simplifies = bruts

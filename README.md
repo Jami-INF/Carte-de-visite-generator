@@ -49,165 +49,149 @@ Couleur d'accent libre, logo importable, QR code vCard ou lien web.
 
 ---
 
-## 2. Générateur de QR code 3D
+## 2. Atelier QR 3D
 
-Transforme une adresse ou un réseau wifi en **modèle 3D imprimable**.
+[Revue du code, corrections et limites](docs/REVUE-2026-12-07.md).
 
-Cahier des charges complet : [docs/CDC-generateur-qr-3d.md](docs/CDC-generateur-qr-3d.md).
+Un outil de préparation pour des **objets imprimés à la commande** :
+présentoirs d’avis ou de menu, plaques wifi, signalétique murale et créations
+libres. [Gamme, usages, estimations et prix proposés](docs/GAMME-QR3D.md).
 
-### Objets disponibles
+### Parcours de préparation
 
-| Objet | Particularité |
+1. Choisir un usage : Avis clients, Wifi invités, Menu et tarifs, Accueil ou Création libre.
+2. Personnaliser le contenu, le texte ou le logo, les dimensions et les couleurs.
+3. Vérifier le modèle assemblé, sur le plateau, de face ou de dos ; scanner le QR agrandissable.
+4. Télécharger une image PNG pour validation et un dossier ZIP pour la fabrication.
+
+Une référence nomme les fichiers de chaque commande. Les projets se
+sauvegardent dans le navigateur et s’exportent en JSON pour être repris ou
+réimprimés. Les exemples utilisent des données fictives, à remplacer avant
+fabrication d’une commande.
+
+### Modèles
+
+| Objet | Forme et usage |
 | --- | --- |
-| Plaque | le modèle de base, à poser ou à coller |
-| Porte-clés | languette percée |
-| Aimant | logement pour aimant néodyme au dos |
-| Chevalet | plaque + socle incliné, à imprimer à part |
+| Plaque | Coins arrondis, bordure réglable, fixation libre |
+| Chevalet | Plaque remplaçable, socle à rampes incliné vers l’arrière, zone d’insertion hors du QR |
+| Aimant | Un ou deux logements, avec jeu diamétral et fond minimum vérifiés |
+| Murale | Deux trous séparés du champ QR et des textes |
+| Porte-clés | Languette arrondie et percée ; contenu court conseillé |
 
-### Deux rendus, un seul changement de filament
+La largeur peut rester fixe quand le contenu change. La taille des modules
+est recalculée ; l’export est bloqué sous 1,6 mm. Les dimensions complètes
+restent limitées à 240 mm pour conserver une marge sur le plateau A1.
 
-Un téléphone lit une **différence de luminosité**, pas un relief : un QR
-monochrome ne se scanne pratiquement pas. Toute la géométrie est donc pensée
-pour un tirage bicolore réalisable sur une Bambu A1 **sans AMS**, avec une
-seule pause.
+### Finition et impression
 
-- **Gravé** (recommandé) — socle sombre, couche claire percée aux modules.
-  Surface plane, modules protégés. Changement de filament à `épaisseur −
-  profondeur`.
-- **En relief** — plaque claire, modules sombres posés dessus. Changement à
-  `épaisseur`.
+- **Gravé** : fond sombre puis face claire, avec QR et texte en creux.
+- **Relief** : plaque claire puis modules, texte et bordure sombres en saillie.
+- Un seul changement de bobine pour la plaque, avec ou sans AMS. Le socle
+  s’imprime séparément dans une couleur.
+- La hauteur de la première couche intervient dans le calcul. La notice
+  distingue le dernier Z de la base de la couche avant laquelle changer.
+- La signature **« Jami »** est gravée au dos, désactivable, environ 14 × 4 mm.
+  Le libellé est centralisé dans `src/qr3d/lib/signature.js`.
 
-L'outil calcule la **hauteur exacte et le numéro de couche** du changement, et
-les met dans la fiche d'impression livrée avec les fichiers.
+Quatre polices embarquées et deux zones de texte ou de logo restent
+personnalisables. Les caractères absents de la police, les traits trop fins,
+les débordements, les poches trop profondes et les dimensions incohérentes
+empêchent un export présenté comme prêt à fabriquer.
 
-### Texte et logo
+### Fichiers
 
-Deux bandes facultatives, au-dessus et au-dessous du code, reçoivent du
-texte ou un logo.
+Le ZIP contient :
 
-L'un comme l'autre sont posés **dans la même couche de couleur que les
-modules du QR, à la même altitude**. Le texte et le logo ne coûtent donc
-aucun changement de filament supplémentaire : il n'y en a toujours qu'un
-seul sur toute la pièce.
+- un **3MF de la plaque**, avec deux couleurs et un assemblage qui conserve leur alignement ;
+- les **STL par couleur**, de même origine ;
+- un **STL complet uni**, sans faces internes ;
+- le **socle séparé** lorsque nécessaire ;
+- une notice d’impression, un aperçu SVG de la face et un contrôle JSON.
 
-- **Texte** — quatre polices embarquées, taille et interlettrage réglables.
-  Les polices sont converties en contours vectoriels, pas en image : le
-  tracé est exact à n'importe quelle échelle.
-- **Logo** — PNG, JPEG, WebP ou SVG. L'image est ramenée à deux niveaux
-  (une buse ne fait pas de demi-teinte), vectorisée, puis simplifiée.
-  Seuil, inversion et **épaississement des traits** sont réglables.
+Le 3MF est un fichier géométrique standard, pas un projet machine Bambu :
+l’affectation des bobines et les réglages doivent être vérifiés dans le
+trancheur. Aucun G-code ni contrôle d’imprimante n’est fourni par le site.
 
-#### Le contrôle qui compte
+[Quatre exemples complets](exemples/qr3d/README.md) sont livrés avec leurs
+projets, rendus et dossiers de fabrication. Les images sont des rendus ou
+des illustrations vectorielles, pas des photographies d’objets imprimés.
 
-À buse 0,4 mm, un trait plein de moins de **0,8 mm** — deux largeurs
-d'extrusion — ne sort pas. L'outil rastérise le texte ou le logo et lui
-applique une **ouverture morphologique** : tout ce qui disparaît était
-trop fin. La proportion de surface perdue est affichée en avertissement,
-avec ce qu'il faut faire (agrandir, changer de graisse, épaissir).
+### Confidentialité
 
-Ce contrôle mesure le dessin réel, pas une approximation : c'est pour ça
-qu'il fonctionne aussi bien sur un logo importé que sur du texte.
+La page 3D conserve `connect-src 'none'`. Le moteur WASM est incorporé au
+worker ; aucun contenu de commande ne sert à une requête réseau. Les
+scripts et les polices embarqués sont chargés depuis le site lui-même.
+Aucun contenu encodé n’est placé dans l’URL de la page.
 
-Taille de corps minimale par police, mesurée sur le fût du « I » :
+Le mot de passe wifi n’est pas enregistré par défaut dans le navigateur ni
+dans le fichier de projet. Le QR, ses images et les fichiers de fabrication
+le contiennent nécessairement : garder ces fichiers privés.
 
-| Police | Fût | Taille minimale |
-| --- | --- | --- |
-| Archivo Black | 22,1 % du cadratin | 3,6 mm |
-| Inter Gras | 14,9 % | 5,4 mm |
-| Roboto Condensed Gras | 14,2 % | 5,6 mm |
-| Inter | 9,3 % | 8,6 mm |
-
-### Exports
-
-- **3MF bicolore** — un fichier, deux objets, deux matériaux déjà affectés.
-  3MF standard, lu tel quel par Bambu Studio et Orca.
-- **STL** — par couleur (même origine, donc alignés) et fusionné.
-- **Lot ZIP** — tout ce qui précède plus la fiche d'impression.
-
-### Garde-fous
-
-Avec une buse de 0,4 mm, un module isolé descendu sous **1,6 mm** ne s'imprime
-pas proprement. L'outil affiche en permanence le côté de module et bloque
-l'export sous ce seuil. Il signale aussi les contenus trop longs : une vCard
-complète donnerait une plaque de 146 mm, autant encoder l'adresse d'une page
-contact.
-
-### Vie privée
-
-La page porte une **CSP `connect-src 'none'`** : elle n'a pas le droit
-d'émettre la moindre requête réseau. Ce n'est pas une promesse, c'est une
-contrainte appliquée par le navigateur — ce qui compte quand l'outil manipule
-des mots de passe wifi. Le mot de passe n'est d'ailleurs jamais enregistré
-sans case cochée, ni mis dans l'URL.
-
-Cette CSP ne s'applique qu'à `/qr-3d/` : le générateur de cartes charge ses
-polices chez `fonts.gstatic.com`.
-
----
-
-## Développement
+## Développement et contrôles
 
 ```bash
-npm install
-npm run dev     # les deux pages : / et /qr-3d/
-npm run build   # build de production (dist/)
-npm test        # recette de la géométrie
+npm ci
+npm run dev
+npm test
+npm run build
+npm run examples -- /tmp/nouveaux-exemples-qr3d
 ```
 
-Les polices embarquées sont générées une fois pour toutes et committées —
-le build n'a besoin ni de Python ni de fontTools :
+La génération d’exemples refuse d’écraser une sortie existante. Choisir un
+nouveau dossier pour une nouvelle version.
+
+Les tests contrôlent la matrice, le décodage du **maillage réel**, les
+paramètres invalides, la topologie, les volumes, les fichiers, les profils
+d’usage, les couches et la confidentialité des projets. Un contrôle de
+fermeture seul ne suffit pas : les modèles finaux utilisent aussi une
+vérification de deux faces par arête et des triangles non dégénérés.
+
+Pour le contrôle externe facultatif, avec l’environnement CAO installé :
 
 ```bash
-python3 scripts/preparer-polices.py
+~/.venvs/cao3d/bin/python scripts/verifier-exports.py exemples/qr3d --bambu --report /tmp/controle-qr3d.json
+~/.venvs/cao3d/bin/python scripts/rendu-exemples.py /tmp/nouveaux-exemples-qr3d
 ```
 
-`npm test` vérifie la fermeture des maillages, l'exactitude de la
-décomposition, les volumes, la structure du 3MF — et **décode un QR code
-rastérisé depuis le maillage réellement produit**, ce qui est le seul moyen de
-prouver que le code ne sort pas en miroir.
+Les 18 fichiers STL/3MF des exemples ont été contrôlés par trimesh et Bambu
+Studio. Les plaques complètes et les socles ont chacun un corps. Les
+composants de couleur peuvent contenir plusieurs îlots attachés à la base
+lors de l’impression. Les assemblages du présentoir ont aussi été contrôlés
+numériquement ; aucun essai physique n’est déduit.
+
+Résultats et profils de tranchage : [validation du 2026-12-07](docs/validation/2026-12-07/README.md).
 
 ## Architecture
 
-```
-index.html              page cartes de visite
-qr-3d/index.html        page QR 3D
-src/
-├── lib/qr/             PARTAGÉ : payloads (vCard, URL, wifi…) + matrice
-├── pdf/                cartes de visite : document et templates react-pdf
-├── components/         cartes de visite : formulaire et aperçu
-└── qr3d/
-    ├── geometry/       profils, extrusions, décomposition, modèles,
-    │                   contrôle de finesse
-    ├── text/           polices embarquées, contours de glyphes
-    ├── image/          seuillage et vectorisation des logos
-    ├── export/         STL, 3MF, lot ZIP, fiche d'impression
-    └── components/     formulaire, zones, aperçus 3D et 2D, sorties
-scripts/                recette automatisée, préparation des polices
-docs/                   cahier des charges
+Les deux pages gardent des points d’entrée séparés. Le générateur de cartes
+charge son moteur PDF à la demande ; three.js ne concerne que la page 3D.
+
+```text
+src/lib/qr/            Contenus et matrice QR partagés
+src/pdf/               Document et huit modèles de cartes
+src/qr3d/geometry/     Profils, validation, moteur Manifold et Web Worker
+src/qr3d/lib/          Usages, projets, confidentialité et contraste
+src/qr3d/components/   Formulaires, aperçus et préparation des commandes
+src/qr3d/export/       STL, 3MF, PNG/SVG, ZIP et notice
+scripts/              Tests, exemples, contrôles et rendus facultatifs
+exemples/qr3d/         Quatre créations de démonstration
 ```
 
-Les deux applications ont leur propre point d'entrée : la page cartes de
-visite ne charge rien de la 3D, et three.js reste en import dynamique côté QR.
+Le moteur Manifold remplace l’ancien empilement de boîtes indépendantes.
+Les booléens et les maillages s’exécutent dans un Web Worker. La conversion
+vers le STL complet élimine les interfaces internes entre couleurs. Un
+microjeu de 0,01 mm sur le contour des régions QR évite les contacts
+diagonaux d’épaisseur nulle ; une tolérance de génération de 0,001 mm écarte
+les micro-faces avant l’export float32. Aucun STL tiers n’est réparé ou
+réutilisé.
 
-### Pourquoi aucune bibliothèque de booléens 3D
+Le cahier des charges initial reste dans [docs/CDC-generateur-qr-3d.md](docs/CDC-generateur-qr-3d.md) comme historique ; les descriptions de géométrie et d’export y sont antérieures à cette version.
 
-Tout est exprimé comme un **empilement d'extrusions de profils 2D**. Les
-modules du QR sont une grille de carrés, fusionnés en rectangles ; la plaque,
-les trous et les poches sont des profils triangulés par `earcut`. Résultat :
-des solides fermés construits directement, sans CSG, sans WASM, et sans
-réparation côté trancheur.
+## Crédits
 
-## Droits
-
-La géométrie est générée par notre propre code : les fichiers produits ne
-dépendent d'aucun modèle tiers.
-
-Les polices embarquées sont sous **SIL Open Font License 1.1** (Inter,
-Archivo Black) ou **Apache 2.0** (Roboto Condensed). Ces licences
-autorisent l'incorporation dans un logiciel, et un objet imprimé portant
-des lettres n'est pas une œuvre dérivée de la police : rien n'empêche donc
-de vendre ce qui sort de l'outil. Un logo importé, lui, reste sous les
-droits de celui qui le détient — l'outil n'en dit rien.
-
-« QR Code » est une marque déposée de Denso Wave ; la norme ISO/IEC 18004
-est libre d'implémentation.
+La géométrie est générée par le code du dépôt. Les bibliothèques et polices
+conservent leurs crédits dans [public/licences](public/licences/NOTICE.txt).
+Inter et Archivo Black sont sous OFL 1.1 ; le TTF Roboto Condensed embarqué
+référence Apache 2.0. Les logos importés restent sous les droits de leurs
+auteurs. « QR Code » est une marque déposée de Denso Wave.

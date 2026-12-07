@@ -11,7 +11,7 @@ export function loadProject() {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : null;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -24,8 +24,10 @@ export function saveProject(project) {
       copy.fields = { ...copy.fields, password: '' };
     }
     localStorage.setItem(KEY, JSON.stringify(copy));
+    return true;
   } catch {
     /* stockage indisponible : la sauvegarde est un confort, pas un dû */
+    return false;
   }
 }
 

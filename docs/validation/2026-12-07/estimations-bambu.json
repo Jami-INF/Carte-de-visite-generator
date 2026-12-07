@@ -1,0 +1,80 @@
+[
+  {
+    "label": "accueil-plaque",
+    "source": "exemples/qr3d/accueil/fabrication/demo-accueil-qr3d-murale-grave-100x135mm-complet.stl",
+    "sha256": "dfe026998f4487c56661a61ca8ca5e7aa32d9bc71ba2e3654b2b4d85170b3372",
+    "exit": 0,
+    "seconds": 0.7,
+    "settings": "A1 0.4 / PLA Basic (hypothèse de calcul) / couches0.20 / première0.20 / 4parois /20% /sanssupports /pasAMS",
+    "estimates": [
+      "; model printing time: 1h 4m 56s; total estimated time: 1h 11m 26s",
+      "; total filament length [mm] : 12342.83",
+      "; total filament weight [g] : 37.41"
+    ]
+  },
+  {
+    "label": "avis-plaque",
+    "source": "exemples/qr3d/avis/fabrication/demo-avis-qr3d-chevalet-grave-100x133mm-complet.stl",
+    "sha256": "00a5c75ccf0d97404595c04569828e023154af626141d6bbcada75e3682d655f",
+    "exit": 0,
+    "seconds": 0.6,
+    "settings": "A1 0.4 / PLA Basic (hypothèse de calcul) / couches0.20 / première0.20 / 4parois /20% /sanssupports /pasAMS",
+    "estimates": [
+      "; model printing time: 1h 0m 25s; total estimated time: 1h 6m 54s",
+      "; total filament length [mm] : 11538.00",
+      "; total filament weight [g] : 34.97"
+    ]
+  },
+  {
+    "label": "menu-plaque",
+    "source": "exemples/qr3d/menu/fabrication/demo-menu-qr3d-chevalet-grave-100x133mm-complet.stl",
+    "sha256": "8034849b33a277fb3232302143c286ef504a4b7085747074854d1b45e0e2d396",
+    "exit": 0,
+    "seconds": 0.6,
+    "settings": "A1 0.4 / PLA Basic (hypothèse de calcul) / couches0.20 / première0.20 / 4parois /20% /sanssupports /pasAMS",
+    "estimates": [
+      "; model printing time: 58m 50s; total estimated time: 1h 5m 19s",
+      "; total filament length [mm] : 11510.66",
+      "; total filament weight [g] : 34.88"
+    ]
+  },
+  {
+    "label": "wifi-plaque",
+    "source": "exemples/qr3d/wifi/fabrication/demo-wifi-qr3d-aimant-grave-110x128mm-complet.stl",
+    "sha256": "03a211aa52a13878b872cfced62ac253e4fefe4667e0260ec1015c2d396cc6f3",
+    "exit": 0,
+    "seconds": 0.9,
+    "settings": "A1 0.4 / PLA Basic (hypothèse de calcul) / couches0.20 / première0.20 / 4parois /20% /sanssupports /pasAMS",
+    "estimates": [
+      "; model printing time: 1h 11m 4s; total estimated time: 1h 17m 33s",
+      "; total filament length [mm] : 13470.77",
+      "; total filament weight [g] : 40.83"
+    ]
+  },
+  {
+    "label": "avis-socle",
+    "source": "exemples/qr3d/avis/fabrication/demo-avis-qr3d-chevalet-grave-100x133mm-socle.stl",
+    "sha256": "11247816080925f025084fbbc33c1e343d2c383f216c69bb9be3bff5cd762c9c",
+    "exit": 0,
+    "seconds": 0.2,
+    "settings": "A1 0.4 / PLA Basic (hypothèse de calcul) / couches0.20 / première0.20 / 4parois /20% /sanssupports /pasAMS",
+    "estimates": [
+      "; model printing time: 36m 12s; total estimated time: 42m 42s",
+      "; total filament length [mm] : 7784.50",
+      "; total filament weight [g] : 23.59"
+    ]
+  },
+  {
+    "label": "menu-socle",
+    "source": "exemples/qr3d/menu/fabrication/demo-menu-qr3d-chevalet-grave-100x133mm-socle.stl",
+    "sha256": "5f940c751200443431ce176ae67251cf956067de7bf12f812a520b555777f745",
+    "exit": 0,
+    "seconds": 0.2,
+    "settings": "A1 0.4 / PLA Basic (hypothèse de calcul) / couches0.20 / première0.20 / 4parois /20% /sanssupports /pasAMS",
+    "estimates": [
+      "; model printing time: 36m 15s; total estimated time: 42m 45s",
+      "; total filament length [mm] : 7792.33",
+      "; total filament weight [g] : 23.62"
+    ]
+  }
+]

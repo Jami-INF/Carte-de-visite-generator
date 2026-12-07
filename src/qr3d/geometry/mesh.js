@@ -5,8 +5,9 @@ import earcut from 'earcut';
 // Principe de toute la géométrie de cet outil : on n'utilise JAMAIS
 // d'opération booléenne (CSG). Tout est exprimé comme un empilement
 // d'« extrusions de profils 2D » — des solides fermés construits
-// directement, dont on contrôle l'orientation des faces. Résultat : des
-// maillages exacts, fermés, qu'aucun trancheur n'a besoin de réparer.
+// directement, dont on contrôle l'orientation des faces. La fermeture ne
+// prouve pas la variété : les contacts entre solides demandent aussi un
+// contrôle dans un trancheur (voir la revue dans README.md).
 //
 // Repère : X et Y au sol (plateau), Z vers le haut.
 
@@ -75,7 +76,7 @@ export function cleanRing(ring, eps = EPS) {
 // Triangule un profil (contour + trous) dans le plan XY.
 // Renvoie des triplets de points 2D, tous orientés CCW : l'orientation ne
 // dépend donc pas du comportement interne d'earcut.
-function triangulate(outline, holes = []) {
+function triangulate(outline, holes = [], matchBoundary = false) {
   const flat = [];
   const holeIndices = [];
   for (const [x, y] of outline) flat.push(x, y);
@@ -118,8 +119,51 @@ function triangulate(outline, holes = []) {
   }
 
   const aRetourner = negatifs > positifs;
+  if (!matchBoundary) {
+    return {
+      triangles: aRetourner ? triangles.map(([a, b, c]) => [a, c, b]) : triangles,
+      plats,
+    };
+  }
+  // earcut peut supprimer un sommet colinéaire lors du pontage entre
+  // plusieurs trous (par exemple les lettres alignées d'une gravure).
+  // Les parois le conservent : découper aussi l'arête du capot évite une
+  // jonction en T. On ne déplace aucun sommet du profil.
+  const vertices = [];
+  for (let i = 0; i < flat.length; i += 2) vertices.push([flat[i], flat[i + 1]]);
+  const conforming = triangles.flatMap(([a, b, c]) => {
+    const area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+    if (Math.abs(area) < EPS) return [[a, b, c]];
+    const boundary = [];
+    let split = false;
+    const corners = [a, b, c];
+    for (let e = 0; e < 3; e++) {
+      const start = corners[e], end = corners[(e + 1) % 3];
+      const dx = end[0] - start[0], dy = end[1] - start[1];
+      const length2 = dx * dx + dy * dy;
+      const between = [];
+      for (const p of vertices) {
+        const cross = dx * (p[1] - start[1]) - dy * (p[0] - start[0]);
+        if (Math.abs(cross) > EPS) continue;
+        const t = ((p[0] - start[0]) * dx + (p[1] - start[1]) * dy) / length2;
+        if (t > EPS && t < 1 - EPS) between.push({ p, t });
+      }
+      between.sort((p, q) => p.t - q.t);
+      boundary.push(start);
+      let lastT = -1;
+      for (const { p, t } of between) {
+        if (Math.abs(t - lastT) <= EPS) continue;
+        boundary.push(p);
+        lastT = t;
+        split = true;
+      }
+    }
+    if (!split) return [[a, b, c]];
+    const center = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3];
+    return boundary.map((p, i) => [center, p, boundary[(i + 1) % boundary.length]]);
+  });
   return {
-    triangles: aRetourner ? triangles.map(([a, b, c]) => [a, c, b]) : triangles,
+    triangles: aRetourner ? conforming.map(([a, b, c]) => [a, c, b]) : conforming,
     plats,
   };
 }
@@ -148,8 +192,8 @@ export class Mesh {
   }
 
   // Capot horizontal à l'altitude z. `up` = normale vers +Z.
-  cap(outline, holes, z, up) {
-    const { triangles, plats } = triangulate(outline, holes);
+  cap(outline, holes, z, up, matchBoundary = false) {
+    const { triangles, plats } = triangulate(outline, holes, matchBoundary);
     this.flatTriangles += plats;
     for (const [a, b, c] of triangles) {
       const pa = [a[0], a[1], z];
@@ -197,7 +241,11 @@ export class Mesh {
     const out = toCCW(cleanRing(outline));
     const thru = through.map((r) => toCW(cleanRing(r))).filter((r) => r.length >= 3);
     const pb = pocketsBottom
-      .map((p) => ({ ...p, ring: toCW(cleanRing(p.profile)) }))
+      .map((p) => ({
+        ...p,
+        ring: toCW(cleanRing(p.profile)),
+        holes: (p.holes ?? []).map((r) => toCCW(cleanRing(r))).filter((r) => r.length >= 3),
+      }))
       .filter((p) => p.ring.length >= 3);
     const pt = pocketsTop
       .map((p) => ({ ...p, ring: toCW(cleanRing(p.profile)) }))
@@ -206,7 +254,7 @@ export class Mesh {
 
     // Capots : les trous traversants percent les deux faces, chaque poche
     // ne perce que la sienne.
-    this.cap(out, [...thru, ...pb.map((p) => p.ring)].map(toCW), z0, false);
+    this.cap(out, [...thru, ...pb.map((p) => p.ring)].map(toCW), z0, false, pb.length > 1);
     this.cap(out, [...thru, ...pt.map((p) => p.ring)].map(toCW), z1, true);
 
     // Paroi extérieure + parois des trous traversants.
@@ -217,7 +265,13 @@ export class Mesh {
     for (const p of pb) {
       const zTop = z0 + p.depth;
       this.wall(p.ring, z0, zTop);
-      this.cap(toCCW(p.ring), [], zTop, false); // plafond vu du dessous
+      // Une contreforme (le centre du « a ») reste une île de matière,
+      // attachée au plafond de la poche, avec sa propre face inférieure.
+      for (const hole of p.holes) {
+        this.cap(hole, [], z0, false);
+        this.wall(hole, z0, zTop);
+      }
+      this.cap(toCCW(p.ring), p.holes.map(toCW), zTop, false);
     }
     for (const p of pt) {
       const zBot = z1 - p.depth;
@@ -332,6 +386,34 @@ export class Mesh {
       if ((edges.get(`${b}|${a}`) ?? 0) !== n) dangling++;
     }
     return { ok: dangling === 0, dangling, edgeCount: edges.size };
+  }
+
+  // Contrôle plus strict pour les exports finaux : deux faces par arête,
+  // coordonnées finies et aucun triangle réduit à une ligne ou un point.
+  checkManifold() {
+    const edges = new Map();
+    let degenerate = 0;
+    let nonFinite = false;
+    const pointKey = (i) => `${this.v[i].toFixed(5)},${this.v[i + 1].toFixed(5)},${this.v[i + 2].toFixed(5)}`;
+    for (let i = 0; i < this.v.length; i += 9) {
+      const points = [i, i + 3, i + 6];
+      const keys = points.map(pointKey);
+      const u = [0, 1, 2].map((k) => this.v[i + 3 + k] - this.v[i + k]);
+      const w = [0, 1, 2].map((k) => this.v[i + 6 + k] - this.v[i + k]);
+      const area2 = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]);
+      if (new Set(keys).size < 3 || area2 < 1e-10) degenerate++;
+      for (let k = 0; k < 9; k++) if (!Number.isFinite(this.v[i + k])) nonFinite = true;
+      for (let e = 0; e < 3; e++) {
+        const key = [keys[e], keys[(e + 1) % 3]].sort().join('|');
+        edges.set(key, (edges.get(key) ?? 0) + 1);
+      }
+    }
+    let boundaryEdges = 0, nonManifoldEdges = 0;
+    for (const n of edges.values()) {
+      if (n === 1) boundaryEdges++;
+      else if (n !== 2) nonManifoldEdges++;
+    }
+    return { ok: !this.isEmpty && !nonFinite && !degenerate && !boundaryEdges && !nonManifoldEdges && this.checkClosed().ok, boundaryEdges, nonManifoldEdges, degenerate, nonFinite };
   }
 }
 

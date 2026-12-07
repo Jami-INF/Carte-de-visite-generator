@@ -1,0 +1,78 @@
+{
+  "version": 2,
+  "preset": "wifi",
+  "projectName": "DEMO-WIFI",
+  "payloadKind": "wifi",
+  "fields": {
+    "url": "",
+    "ssid": "Invites",
+    "password": "Invites2026!",
+    "type": "WPA",
+    "hidden": false,
+    "keepPassword": true,
+    "text": "",
+    "phone": "",
+    "message": "",
+    "email": "",
+    "subject": "",
+    "body": "",
+    "firstName": "",
+    "lastName": "",
+    "lat": 48.8566,
+    "lon": 2.3522
+  },
+  "ecc": "M",
+  "modelKind": "aimant",
+  "mode": "grave",
+  "params": {
+    "module": 2.2,
+    "thickness": 3.6,
+    "relief": 0.8,
+    "engrave": 0.6,
+    "margin": 4,
+    "radius": 6,
+    "frame": 1.2,
+    "tab": 0,
+    "hole": 0,
+    "magnet": 10,
+    "magnetDepth": 2,
+    "magnetCount": 2,
+    "targetWidth": 110
+  },
+  "layerHeight": 0.2,
+  "firstLayerHeight": 0.2,
+  "colors": {
+    "light": "#F2F2F2",
+    "dark": "#1A1A1A"
+  },
+  "signed": true,
+  "zones": {
+    "top": {
+      "type": "text",
+      "text": "WIFI INVITÉS",
+      "font": "archivo-black",
+      "size": 7,
+      "spacing": 0,
+      "logo": null,
+      "logoWidth": 24,
+      "threshold": 0.55,
+      "invert": false,
+      "maskMode": "auto",
+      "thicken": 0
+    },
+    "bottom": {
+      "type": "text",
+      "text": "Scannez et connectez-vous",
+      "font": "archivo-black",
+      "size": 5.5,
+      "spacing": 0,
+      "logo": null,
+      "logoWidth": 24,
+      "threshold": 0.55,
+      "invert": false,
+      "maskMode": "auto",
+      "thicken": 0
+    }
+  },
+  "format": "jami-qr3d-project"
+}

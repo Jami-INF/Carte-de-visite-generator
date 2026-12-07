@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import Form from './components/Form.jsx';
-import Preview from './components/Preview.jsx';
 import useDebounce from './hooks/useDebounce.js';
 import { generateQrDataUrl } from './lib/qrcode.js';
 import { loadProject, saveProject, clearProject } from './lib/storage.js';
-import { DEFAULT_ACCENT, DEFAULT_QR_MODE } from './pdf/constants.js';
+import { DEFAULT_ACCENT, DEFAULT_QR_MODE, QR_TEMPLATES } from './pdf/constants.js';
+
+const Preview = lazy(() => import('./components/Preview.jsx'));
 
 // Valeurs d'exemple pré-remplies : le visiteur voit immédiatement une carte
 // complète. Chaque champ se vide au premier focus (voir handleFieldFocus)
@@ -28,6 +29,7 @@ export default function App() {
   const [template, setTemplate] = useState(saved?.template ?? 'minimal');
   const [format, setFormat] = useState(saved?.format ?? 'maison');
   const [qrDataUrl, setQrDataUrl] = useState(null);
+  const [qrResult, setQrResult] = useState(null);
   const [accent, setAccent] = useState(saved?.accent ?? DEFAULT_ACCENT);
   const [logo, setLogo] = useState(saved?.logo ?? null); // { url, aspect } ou null
   const [qrMode, setQrMode] = useState(saved?.qrMode ?? DEFAULT_QR_MODE);
@@ -39,18 +41,21 @@ export default function App() {
   // pendant qu'on fait glisser le curseur.
   const debouncedData = useDebounce(data, 400);
   const debouncedAccent = useDebounce(accent, 400);
+  const effectiveQrMode = QR_TEMPLATES.includes(template) ? qrMode : 'none';
 
   // QR code régénéré quand les données (débouncées) ou le mode changent.
   // Renvoie null en mode « aucun » → les templates masquent le QR.
   useEffect(() => {
     let cancelled = false;
-    generateQrDataUrl(debouncedData, qrMode).then((url) => {
-      if (!cancelled) setQrDataUrl(url);
+    generateQrDataUrl(debouncedData, effectiveQrMode).then((url) => {
+      if (!cancelled) { setQrDataUrl(url); setQrResult({ data: debouncedData, mode: effectiveQrMode, error: null }); }
+    }).catch(() => {
+      if (!cancelled) { setQrDataUrl(null); setQrResult({ data: debouncedData, mode: effectiveQrMode, error: 'Le contenu est trop long pour le QR. Raccourcissez les informations ou utilisez un lien web.' }); }
     });
     return () => {
       cancelled = true;
     };
-  }, [debouncedData, qrMode]);
+  }, [debouncedData, effectiveQrMode]);
 
   // Sauvegarde auto. On s'appuie sur les valeurs débouncées pour la frappe
   // et la couleur : évite de réécrire le logo (Data URL, potentiellement
@@ -92,7 +97,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="flex items-start justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
         <div>
           <h1 className="text-lg font-bold text-slate-900">
             Générateur de cartes de visite
@@ -143,6 +148,7 @@ export default function App() {
           onQrModeChange={setQrMode}
         />
         <div className="lg:sticky lg:top-6 lg:h-[calc(100vh-6rem)]">
+          <Suspense fallback={<p role="status" className="rounded-xl bg-white p-6 text-sm text-slate-500">Préparation de l’aperçu PDF…</p>}>
           <Preview
             data={debouncedData}
             template={template}
@@ -150,7 +156,10 @@ export default function App() {
             qrDataUrl={qrDataUrl}
             accent={debouncedAccent}
             logo={logo}
+            disabled={data !== debouncedData || accent !== debouncedAccent || qrResult?.data !== debouncedData || qrResult?.mode !== effectiveQrMode || !!qrResult?.error}
+            error={qrResult?.error}
           />
+          </Suspense>
         </div>
       </main>
     </div>

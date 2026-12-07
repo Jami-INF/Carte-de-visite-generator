@@ -1,0 +1,52 @@
+{
+  "generator": "Atelier QR 3D — Jami",
+  "version": 2,
+  "reference": "DEMO-ACCUEIL",
+  "dimensionsMm": [
+    100,
+    134.582,
+    3.2
+  ],
+  "kernel": "Manifold 3.5.5",
+  "qrEdgeClearanceMm": 0.01,
+  "assembly": null,
+  "magnets": null,
+  "mounting": {
+    "count": 2,
+    "diameter": 4,
+    "distance": 118.582
+  },
+  "layers": {
+    "normal": 0.2,
+    "first": 0.2,
+    "changeBefore": 14,
+    "baseTop": 2.6
+  },
+  "plate": {
+    "ok": true,
+    "boundaryEdges": 0,
+    "nonManifoldEdges": 0,
+    "degenerate": 0,
+    "nonFinite": false
+  },
+  "parts": [
+    {
+      "role": "dark",
+      "ok": true,
+      "boundaryEdges": 0,
+      "nonManifoldEdges": 0,
+      "degenerate": 0,
+      "nonFinite": false
+    },
+    {
+      "role": "light",
+      "ok": true,
+      "boundaryEdges": 0,
+      "nonManifoldEdges": 0,
+      "degenerate": 0,
+      "nonFinite": false
+    }
+  ],
+  "physicalTest": false,
+  "note": "Contrôles numériques uniquement. Vérifier le scan réel et l’ajustement des accessoires sur la pièce imprimée."
+}

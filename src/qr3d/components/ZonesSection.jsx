@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { FONTS } from '../text/fonts/index.js';
 import { ZONE_TYPES, MIN_TRAIT } from '../geometry/params.js';
+import Repliable from './Repliable.jsx';
 import { MODES_MASQUE } from '../image/trace.js';
 import { fileToDataUrl } from '../lib/decorations.js';
 
@@ -43,8 +44,8 @@ function ChoixLogo({ zone, place, setZone }) {
       setErreur(null);
       const dataUrl = await fileToDataUrl(file);
       setZone(place, 'logo', { name: file.name, dataUrl });
-    } catch {
-      setErreur('Impossible de lire cette image.');
+    } catch (error) {
+      setErreur(error.message ?? 'Impossible de lire cette image.');
     } finally {
       e.target.value = ''; // permet de re-choisir le même fichier
     }
@@ -152,7 +153,7 @@ function ChoixLogo({ zone, place, setZone }) {
 
 function Zone({ place, titre, zone, setZone, info }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section className="rounded-lg border border-stone-200 bg-stone-50 p-3">
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
           {titre}
@@ -232,7 +233,7 @@ function Zone({ place, titre, zone, setZone, info }) {
               label="Interlettrage"
               value={zone.spacing}
               onChange={(v) => setZone(place, 'spacing', v)}
-              min={-0.5}
+              min={0}
               max={3}
               step={0.1}
               format={(v) => `${v.toFixed(1).replace('.', ',')} mm`}
@@ -255,24 +256,39 @@ function Zone({ place, titre, zone, setZone, info }) {
   );
 }
 
+// Résumé du bloc fermé : dire ce que les deux bandes contiennent, pour
+// qu'on n'ait pas à les ouvrir pour le savoir.
+function resumeZones(zones) {
+  const parts = [];
+  for (const [place, nom] of [['top', 'haut'], ['bottom', 'bas']]) {
+    const z = zones[place];
+    if (!z || z.type === 'none') continue;
+    if (z.type === 'text' && z.text?.trim()) parts.push(`${nom} : « ${z.text.trim()} »`);
+    else if (z.type === 'logo' && z.logo) parts.push(`${nom} : logo`);
+  }
+  return parts.length ? parts.join(' · ') : 'aucun';
+}
+
 export default function ZonesSection({ zones, setZone, decorInfo = [] }) {
   const info = (place) => decorInfo.find((d) => d.place === place);
   return (
-    <>
-      <Zone
-        place="top"
-        titre="Zone au-dessus du code"
-        zone={zones.top}
-        setZone={setZone}
-        info={info('top')}
-      />
-      <Zone
-        place="bottom"
-        titre="Zone au-dessous du code"
-        zone={zones.bottom}
-        setZone={setZone}
-        info={info('bottom')}
-      />
-    </>
+    <Repliable titre="Texte et logo" resume={resumeZones(zones)}>
+      <div className="flex flex-col gap-4">
+        <Zone
+          place="top"
+          titre="Zone au-dessus du code"
+          zone={zones.top}
+          setZone={setZone}
+          info={info('top')}
+        />
+        <Zone
+          place="bottom"
+          titre="Zone au-dessous du code"
+          zone={zones.bottom}
+          setZone={setZone}
+          info={info('bottom')}
+        />
+      </div>
+    </Repliable>
   );
 }

@@ -36,7 +36,7 @@ function indexMesh(mesh) {
 
   for (let i = 0; i < v.length; i += 3) {
     const x = v[i], y = v[i + 1], z = v[i + 2];
-    const key = `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`;
+    const key = `${x.toFixed(6)},${y.toFixed(6)},${z.toFixed(6)}`;
     let idx = map.get(key);
     if (idx === undefined) {
       idx = vertices.length / 3;
@@ -54,7 +54,7 @@ function objectXml(mesh, id, materialIndex, name) {
   const vx = [];
   for (let i = 0; i < vertices.length; i += 3) {
     vx.push(
-      `<vertex x="${+vertices[i].toFixed(4)}" y="${+vertices[i + 1].toFixed(4)}" z="${+vertices[i + 2].toFixed(4)}"/>`,
+      `<vertex x="${+vertices[i].toFixed(6)}" y="${+vertices[i + 1].toFixed(6)}" z="${+vertices[i + 2].toFixed(6)}"/>`,
     );
   }
   const tr = [];
@@ -76,6 +76,7 @@ function objectXml(mesh, id, materialIndex, name) {
  * @param colors { light, dark, neutral }
  */
 export function partsTo3mf(parts, colors) {
+  if (!/^#[a-f\d]{6}$/i.test(colors.light ?? '') || !/^#[a-f\d]{6}$/i.test(colors.dark ?? '')) throw new Error('Couleur de filament invalide.');
   const palette = [
     { key: 'light', name: 'Clair', color: colors.light },
     { key: 'dark', name: 'Sombre', color: colors.dark },
@@ -87,6 +88,7 @@ export function partsTo3mf(parts, colors) {
 
   const objects = [];
   const items = [];
+  const components = [];
   let id = 2; // 1 est pris par <basematerials>
 
   for (const part of parts) {
@@ -95,8 +97,17 @@ export function partsTo3mf(parts, colors) {
     // s'imprime de toute façon dans un travail séparé.
     const materialIndex = part.role === 'dark' ? 1 : 0;
     objects.push(objectXml(part.mesh, id, materialIndex, part.mesh.name));
-    items.push(`<item objectid="${id}"/>`);
+    if (part.role === 'neutral') items.push(`<item objectid="${id}"/>`);
+    else components.push(`<component objectid="${id}"/>`);
     id++;
+  }
+
+  // Les couleurs sont les composants d'UN objet : un lecteur 3MF peut
+  // déplacer les items du build indépendamment, mais doit conserver les
+  // positions relatives des composants (Core § 3.4 et 4.2).
+  if (components.length) {
+    objects.push(`<object id="${id}" type="model" name="QR code assemblé"><components>${components.join('')}</components></object>`);
+    items.unshift(`<item objectid="${id}"/>`);
   }
 
   const model =

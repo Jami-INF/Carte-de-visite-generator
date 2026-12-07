@@ -8,6 +8,8 @@ export default function Preview({
   qrDataUrl,
   accent,
   logo,
+  disabled = false,
+  error = null,
 }) {
   // Le même arbre react-pdf sert à l'aperçu et au téléchargement :
   // ce qu'on voit est exactement ce qu'on exporte.
@@ -40,15 +42,16 @@ export default function Preview({
         {doc}
       </PDFViewer>
 
-      <PDFDownloadLink
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-800">{error}</p>}
+      {disabled ? <button type="button" disabled className="block rounded-xl bg-slate-300 px-6 py-4 text-center text-base font-semibold text-white">{error ? 'Corrigez le QR avant de télécharger' : 'Mise à jour du PDF…'}</button> : <PDFDownloadLink
         document={doc}
         fileName={fileName}
         className="block rounded-xl bg-sky-600 px-6 py-4 text-center text-base font-semibold text-white shadow-lg shadow-sky-600/25 transition hover:bg-sky-700 active:scale-[0.99]"
       >
-        {({ loading }) =>
-          loading ? 'Préparation du PDF…' : '⬇ Télécharger le PDF'
+        {({ loading, error: pdfError }) =>
+          pdfError ? 'PDF indisponible — vérifiez le logo et les textes' : loading ? 'Préparation du PDF…' : '⬇ Télécharger le PDF'
         }
-      </PDFDownloadLink>
+      </PDFDownloadLink>}
 
       <p className="text-center text-xs text-slate-400">
         PDF vectoriel — {format === 'pro'

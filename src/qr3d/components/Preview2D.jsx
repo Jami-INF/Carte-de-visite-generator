@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 // Aperçu plat, à scanner depuis l'écran AVANT d'imprimer.
 //
@@ -7,6 +7,8 @@ import { useEffect, useRef } from 'react';
 
 export default function Preview2D({ matrix, colors, size = 188 }) {
   const canvasRef = useRef(null);
+  const [expanded, setExpanded] = useState(false);
+  const displaySize = expanded ? 300 : size;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -14,8 +16,8 @@ export default function Preview2D({ matrix, colors, size = 188 }) {
     const ctx = canvas.getContext('2d');
     const dpr = Math.min(3, window.devicePixelRatio || 1);
 
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
+    canvas.width = Math.max(Math.round(displaySize * dpr), (matrix?.size ?? 0) * 4);
+    canvas.height = canvas.width;
 
     ctx.fillStyle = colors.light;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -34,20 +36,20 @@ export default function Preview2D({ matrix, colors, size = 188 }) {
         }
       }
     }
-  }, [matrix, colors, size]);
+  }, [matrix, colors, displaySize]);
 
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div className="flex max-w-full shrink-0 flex-col items-center gap-2" style={{ width: displaySize }}>
       <canvas
         ref={canvasRef}
-        style={{ width: size, height: size }}
+        style={{ width: '100%', height: 'auto', aspectRatio: '1 / 1' }}
         className="rounded-lg border border-slate-300 shadow-sm"
         aria-label="Aperçu plat du QR code, à scanner avec un téléphone"
       />
       <p className="max-w-[16rem] text-center text-xs text-slate-500">
-        Scannez cet aperçu avec votre téléphone. S'il ne passe pas ici, il ne
-        passera pas imprimé.
+        {matrix ? 'QR à scanner avant fabrication.' : 'QR disponible après saisie du contenu.'}
       </p>
+      {matrix && <button type="button" className="text-[11px] text-teal-700 underline" onClick={() => setExpanded((value) => !value)}>{expanded ? 'Réduire le QR' : 'Agrandir le QR'}</button>}
     </div>
   );
 }

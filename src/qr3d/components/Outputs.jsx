@@ -1,174 +1,74 @@
 import { useState } from 'react';
 import { partsTo3mf } from '../export/threemf.js';
 import { meshToStl } from '../export/stl.js';
-import { buildBundle, baseName } from '../export/bundle.js';
+import { buildBundle, baseName, assertExportable } from '../export/bundle.js';
 import { buildPrintSheet } from '../export/sheet.js';
-import { mergeMeshes } from '../geometry/mesh.js';
+import { modelToSvg, modelToPng } from '../export/preview.js';
 import { downloadBytes } from '../lib/download.js';
 import { PAYLOAD_KINDS } from '../../lib/qr/payload.js';
-import { MODULE_SAFE } from '../geometry/params.js';
 
 const fmt = (n, d = 1) => Number(n).toFixed(d).replace('.', ',');
-
-function Stat({ label, value, tone = 'normal' }) {
-  const tones = {
-    normal: 'text-slate-900',
-    warn: 'text-amber-700',
-    block: 'text-red-700',
-  };
-  return (
-    <div>
-      <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className={`text-sm font-semibold ${tones[tone]}`}>{value}</dd>
-    </div>
-  );
+function Stat({ label, children }) {
+  return <div><dt className="text-[11px] text-slate-500">{label}</dt><dd className="mt-1 text-sm font-semibold text-slate-900">{children}</dd></div>;
 }
 
-export default function Outputs({ model, state, payload }) {
-  const [copied, setCopied] = useState(false);
+export default function Outputs({ model, state, pending = false, error = null }) {
+  const [notice, setNotice] = useState(null);
+  const [downloadError, setDownloadError] = useState(null);
+  const [downloading, setDownloading] = useState(false);
   const { info, parts, status, warnings } = model;
-  const blocked = status.level === 'block';
-  const payloadLabel = PAYLOAD_KINDS[state.payloadKind]?.label ?? state.payloadKind;
-
-  const common = {
-    kind: state.modelKind,
-    mode: state.mode,
-    info,
-    colors: state.colors,
-    payloadKind: payloadLabel,
+  const blocked = status.level === 'block' || pending || !!error || downloading;
+  const demo = state.payloadKind === 'url' && /^(?:https?:\/\/)?example\.com(?:\/|$)/i.test(state.fields.url.trim());
+  const common = { ...model, kind: state.modelKind, mode: state.mode, colors: state.colors, payloadKind: PAYLOAD_KINDS[state.payloadKind]?.label ?? state.payloadKind, projectName: state.projectName };
+  const name = baseName(common);
+  const run = async (action) => {
+    if (blocked) return;
+    setDownloading(true);
+    try { assertExportable(model, state.colors); await action(); setDownloadError(null); }
+    catch (e) { setDownloadError(e.message); }
+    finally { setDownloading(false); }
   };
-  const name = baseName({ kind: state.modelKind, info, mode: state.mode });
-
-  const download3mf = () =>
-    downloadBytes(partsTo3mf(parts, state.colors), `${name}.3mf`, 'model/3mf');
-
-  const downloadStl = () => {
-    const merged = mergeMeshes(
-      'complet',
-      parts.filter((p) => p.role !== 'neutral').map((p) => p.mesh),
-    );
-    downloadBytes(meshToStl(merged, name), `${name}-complet.stl`, 'model/stl');
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(buildPrintSheet(common)); setNotice('Fiche copiée.'); }
+    catch { setNotice('Copie indisponible : la fiche est aussi dans le dossier ZIP.'); }
   };
-
-  const downloadBundleZip = () => {
-    const { zip } = buildBundle({ ...common, parts });
-    downloadBytes(zip, `${name}.zip`, 'application/zip');
-  };
-
-  const copySheet = async () => {
-    try {
-      await navigator.clipboard.writeText(buildPrintSheet(common));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  };
-
-  const moduleTone =
-    status.level === 'ok' ? 'normal' : status.level === 'warn' ? 'warn' : 'block';
-
-  return (
-    <div className="flex flex-col gap-4">
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label="Côté de module" value={`${fmt(info.module, 2)} mm`} tone={moduleTone} />
-          <Stat
-            label="Plaque"
-            value={`${fmt(info.plateW)} × ${fmt(info.plateH)} mm`}
-          />
-          <Stat label="Épaisseur totale" value={`${fmt(info.totalHeight, 2)} mm`} />
-          <Stat label="Matière" value={`${fmt(info.volumeCm3, 2)} cm³`} />
-          <Stat
-            label="Matrice"
-            value={`${info.matrixSize}² · v${info.version} · ${info.ecc}`}
-          />
-          <Stat label="Rectangles" value={info.rectCount} />
-          <Stat label="Triangles" value={info.triangles} />
-          <Stat
-            label="Changement de filament"
-            value={`z ${fmt(info.changeZ, 2)} mm · couche ${info.changeLayer}`}
-          />
-        </dl>
-
-        {status.message && (
-          <p
-            className={`mt-3 rounded-lg p-2.5 text-xs ${
-              blocked ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-800'
-            }`}
-          >
-            {status.message}
-          </p>
-        )}
-        {info.module >= MODULE_SAFE && info.matrixSize > 45 && (
-          <p className="mt-3 rounded-lg bg-sky-50 p-2.5 text-xs text-sky-900">
-            {info.matrixSize} modules de côté, c'est beaucoup. Raccourcir le
-            contenu est le levier le plus efficace : chaque caractère retiré
-            peut faire gagner des millimètres.
-          </p>
-        )}
-        {warnings.map((w) => (
-          <p key={w} className="mt-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800">
-            {w}
-          </p>
-        ))}
-      </section>
-
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Fichiers prêts à imprimer
-        </h2>
-        <p className="mb-3 text-xs text-slate-500">
-          Le 3MF contient les deux couleurs déjà affectées : c'est le fichier à
-          ouvrir en priorité dans Bambu Studio ou Orca.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={download3mf}
-            disabled={blocked}
-            className="rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-sky-600/20 transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
-          >
-            3MF bicolore
-          </button>
-          <button
-            type="button"
-            onClick={downloadBundleZip}
-            disabled={blocked}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-slate-400 disabled:cursor-not-allowed disabled:text-slate-400"
-          >
-            Lot complet (ZIP)
-          </button>
-          <button
-            type="button"
-            onClick={downloadStl}
-            disabled={blocked}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-slate-400 disabled:cursor-not-allowed disabled:text-slate-400"
-          >
-            STL fusionné
-          </button>
-          <button
-            type="button"
-            onClick={copySheet}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:border-slate-400"
-          >
-            {copied ? 'Fiche copiée' : 'Copier la fiche d’impression'}
-          </button>
+  return <div className="space-y-4">
+    <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">4. Préparez la fabrication</h2>
+        <span className="rounded-full bg-teal-50 px-2.5 py-1 text-[10px] font-semibold text-teal-800">Géométrie contrôlée</span>
+      </div>
+      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <Stat label="Plaque">{fmt(info.plateW)} × {fmt(info.plateH)} mm</Stat>
+        <Stat label="Épaisseur totale">{fmt(info.totalHeight, 2)} mm</Stat>
+        <Stat label="Module QR">{fmt(info.module, 2)} mm</Stat>
+        <Stat label="Changement de couleur">Avant couche {info.changeLayer}</Stat>
+        <Stat label="Dernière couche de base">z = {fmt(info.changeZ, 2)} mm</Stat>
+        <Stat label="Signature">{info.signature ? `${info.signature.text} · gravée au dos` : 'Sans signature'}</Stat>
+      </dl>
+      {info.stand && <p className="mt-4 text-xs leading-relaxed text-slate-500">Socle : {info.stand.map((v) => fmt(v)).join(' × ')} mm, rainure {fmt(info.assembly.slot, 2)} mm. La plaque se remplace sans réimprimer le socle.</p>}
+      {info.magnets && <p className="mt-4 text-xs text-slate-500">À prévoir : {info.magnets.count} aimant{info.magnets.count > 1 ? 's' : ''} Ø {fmt(info.magnets.diameter)} × {fmt(info.magnets.depth)} mm et une colle adaptée. Logement Ø {fmt(info.magnets.pocketDiameter)} mm.</p>}
+      {info.mounting && <p className="mt-4 text-xs text-slate-500">Deux trous Ø {fmt(info.mounting.diameter)} mm, entraxe {fmt(info.mounting.distance)} mm. Vis et chevilles à choisir pour le support.</p>}
+      {status.message && <p role={status.level === 'block' ? 'alert' : 'status'} className={`mt-4 rounded-xl p-3 text-xs leading-relaxed ${status.level === 'block' ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-800'}`}>{status.message}</p>}
+      {warnings.map((warning) => <p key={warning} className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">{warning}</p>)}
+      <div className="mt-5 grid gap-2 sm:grid-cols-2">
+        <button type="button" disabled={blocked} onClick={() => run(() => { const bundle = buildBundle(common); downloadBytes(bundle.zip, `${name}.zip`, 'application/zip'); })} className="rounded-xl bg-teal-800 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-900 disabled:cursor-not-allowed disabled:bg-slate-300">{demo ? 'Télécharger le dossier d’exemple' : 'Télécharger le dossier de fabrication'}</button>
+        <button type="button" disabled={blocked} onClick={() => run(async () => downloadBytes(await modelToPng(model, state.colors), `${name}-apercu.png`, 'image/png'))} className="qr-button text-sm font-semibold">Image de validation (PNG)</button>
+      </div>
+      {demo && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">Lien de démonstration : remplacez example.com par la destination du client avant de fabriquer une commande.</p>}
+      <p className="mt-3 text-xs leading-relaxed text-slate-500">Le dossier comprend la plaque en 3MF, les STL alignés par couleur, un STL complet sans faces internes, le socle séparé si nécessaire et la notice. Le 3MF décrit les couleurs ; vérifiez leur affectation aux filaments dans le trancheur.</p>
+      <p className="mt-2 text-xs leading-relaxed text-slate-500">L’image représente la face réelle du maillage. Elle permet de valider le texte, les proportions et le QR avec le client ; c’est une illustration, pas une photographie.</p>
+      {downloadError && <p role="alert" className="mt-3 text-xs text-red-700">{downloadError}</p>}
+      <details className="mt-4 border-t border-stone-100 pt-4"><summary className="cursor-pointer text-xs font-medium text-slate-600">Fichiers individuels et notice</summary>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className="qr-button text-xs" disabled={blocked} onClick={() => run(() => downloadBytes(partsTo3mf(parts.filter((p) => p.role !== 'neutral'), state.colors), `${name}.3mf`, 'model/3mf'))}>Plaque 3MF</button>
+          <button type="button" className="qr-button text-xs" disabled={blocked} onClick={() => run(() => downloadBytes(meshToStl(model.completeMesh, name), `${name}-complet.stl`, 'model/stl'))}>STL complet</button>
+          <button type="button" className="qr-button text-xs" disabled={blocked} onClick={() => run(() => downloadBytes(new TextEncoder().encode(modelToSvg(model, state.colors)), `${name}-apercu.svg`, 'image/svg+xml'))}>Aperçu SVG</button>
+          <button type="button" className="qr-button text-xs" disabled={blocked} onClick={copy}>Copier la notice</button>
         </div>
-        <p className="mt-3 text-xs text-slate-400">
-          Le lot contient le 3MF, les STL par couleur, le STL fusionné et la
-          fiche d'impression. {payload.length} caractères encodés.
-        </p>
-      </section>
-
-      <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Fiche d'impression
-        </h2>
-        <pre className="max-h-64 overflow-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-slate-700">
-          {buildPrintSheet(common)}
-        </pre>
-      </section>
-    </div>
-  );
+        {notice && <p role="status" className="mt-2 text-xs text-slate-600">{notice}</p>}
+        <pre className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap rounded-xl bg-stone-50 p-3 font-mono text-[11px] leading-relaxed text-slate-600">{buildPrintSheet(common)}</pre>
+      </details>
+    </section>
+  </div>;
 }

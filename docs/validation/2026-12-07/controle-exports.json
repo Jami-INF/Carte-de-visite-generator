@@ -1,0 +1,382 @@
+{
+  "physicalTest": false,
+  "files": [
+    {
+      "file": "accueil/fabrication/demo-accueil-qr3d-murale-grave-100x135mm-clair.stl",
+      "sha256": "f0041e029d866a701bba6753ebeeca92d6400665c9d9875146bd987aee351ef4",
+      "watertight": true,
+      "winding": true,
+      "bodies": 12,
+      "volumeMm3": 6004.135973173604,
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "12"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "accueil/fabrication/demo-accueil-qr3d-murale-grave-100x135mm-complet.stl",
+      "sha256": "dfe026998f4487c56661a61ca8ca5e7aa32d9bc71ba2e3654b2b4d85170b3372",
+      "watertight": true,
+      "winding": true,
+      "bodies": 1,
+      "volumeMm3": 40839.35006812268,
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "1"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "accueil/fabrication/demo-accueil-qr3d-murale-grave-100x135mm-sombre.stl",
+      "sha256": "e88a4d55e092a5071ee37f2c5c76aff3f67bcc9e106ebdb0fd7aa49a37feed5a",
+      "watertight": true,
+      "winding": true,
+      "bodies": 1,
+      "volumeMm3": 34835.21409494908,
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "1"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "accueil/fabrication/demo-accueil-qr3d-murale-grave-100x135mm.3mf",
+      "sha256": "6893467b823b2ba5c242260b76f55231b52fa618417cebb1a073d1e5811410fd",
+      "geometry": [
+        {
+          "watertight": true,
+          "winding": true,
+          "volumeMm3": 34835.215434532496
+        },
+        {
+          "watertight": true,
+          "winding": true,
+          "volumeMm3": 6004.134537742578
+        }
+      ],
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "13"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "avis/fabrication/demo-avis-qr3d-chevalet-grave-100x133mm-clair.stl",
+      "sha256": "3c5865ef809ea747940ebfa3e0ef3dc70bdd66a81df5d90d91d55c18e7706f86",
+      "watertight": true,
+      "winding": true,
+      "bodies": 17,
+      "volumeMm3": 5955.147764357349,
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "17"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "avis/fabrication/demo-avis-qr3d-chevalet-grave-100x133mm-complet.stl",
+      "sha256": "00a5c75ccf0d97404595c04569828e023154af626141d6bbcada75e3682d655f",
+      "watertight": true,
+      "winding": true,
+      "bodies": 1,
+      "volumeMm3": 35028.73363989049,
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "1"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "avis/fabrication/demo-avis-qr3d-chevalet-grave-100x133mm-socle.stl",
+      "sha256": "11247816080925f025084fbbc33c1e343d2c383f216c69bb9be3bff5cd762c9c",
+      "watertight": true,
+      "winding": true,
+      "bodies": 1,
+      "volumeMm3": 39841.10560455595,
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "1"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "avis/fabrication/demo-avis-qr3d-chevalet-grave-100x133mm-sombre.stl",
+      "sha256": "2ae308a803169fadd20335435fbb5243d3a3fd01b8c5e070fd2c6fdd4d51c611",
+      "watertight": true,
+      "winding": true,
+      "bodies": 1,
+      "volumeMm3": 29073.585875533143,
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "1"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "avis/fabrication/demo-avis-qr3d-chevalet-grave-100x133mm.3mf",
+      "sha256": "f659a96f56ec5647cd22aa0ec6a56ac13ca7b744c06f75cbcbc159dc07c79dc1",
+      "geometry": [
+        {
+          "watertight": true,
+          "winding": true,
+          "volumeMm3": 29073.58514973767
+        },
+        {
+          "watertight": true,
+          "winding": true,
+          "volumeMm3": 5955.148688020797
+        }
+      ],
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "18"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "menu/fabrication/demo-menu-qr3d-chevalet-grave-100x133mm-clair.stl",
+      "sha256": "7c648aa344acec4e39c99930982cd148b39de065ab01edc02df5762274a80a0e",
+      "watertight": true,
+      "winding": true,
+      "bodies": 15,
+      "volumeMm3": 5994.6650596887675,
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "15"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "menu/fabrication/demo-menu-qr3d-chevalet-grave-100x133mm-complet.stl",
+      "sha256": "8034849b33a277fb3232302143c286ef504a4b7085747074854d1b45e0e2d396",
+      "watertight": true,
+      "winding": true,
+      "bodies": 1,
+      "volumeMm3": 35108.950412603466,
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "1"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "menu/fabrication/demo-menu-qr3d-chevalet-grave-100x133mm-socle.stl",
+      "sha256": "5f940c751200443431ce176ae67251cf956067de7bf12f812a520b555777f745",
+      "watertight": true,
+      "winding": true,
+      "bodies": 1,
+      "volumeMm3": 39898.46954174748,
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "1"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "menu/fabrication/demo-menu-qr3d-chevalet-grave-100x133mm-sombre.stl",
+      "sha256": "57e58f3f0c8216137581c528fe1093429754ecea075deda0ae2931f63b17fbbf",
+      "watertight": true,
+      "winding": true,
+      "bodies": 1,
+      "volumeMm3": 29114.2853529147,
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "1"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "menu/fabrication/demo-menu-qr3d-chevalet-grave-100x133mm.3mf",
+      "sha256": "dd6def759634719c700a166c483eddf8f7542866ce7227025edd29c2dd902b80",
+      "geometry": [
+        {
+          "watertight": true,
+          "winding": true,
+          "volumeMm3": 29114.284717488586
+        },
+        {
+          "watertight": true,
+          "winding": true,
+          "volumeMm3": 5994.665759231563
+        }
+      ],
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "16"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "wifi/fabrication/demo-wifi-qr3d-aimant-grave-110x128mm-clair.stl",
+      "sha256": "682383cc101352f5f1026fe2a04606e9a0ee173d358a297763680dd9d734b040",
+      "watertight": true,
+      "winding": true,
+      "bodies": 12,
+      "volumeMm3": 6022.708405515629,
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "12"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "wifi/fabrication/demo-wifi-qr3d-aimant-grave-110x128mm-complet.stl",
+      "sha256": "03a211aa52a13878b872cfced62ac253e4fefe4667e0260ec1015c2d396cc6f3",
+      "watertight": true,
+      "winding": true,
+      "bodies": 1,
+      "volumeMm3": 47883.61550087737,
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "1"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "wifi/fabrication/demo-wifi-qr3d-aimant-grave-110x128mm-sombre.stl",
+      "sha256": "e7534b960af02fa14e0412b2ef83fbb407ec5ce651e0ed24e245ed70f68a3fcd",
+      "watertight": true,
+      "winding": true,
+      "bodies": 1,
+      "volumeMm3": 41860.907095361734,
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "1"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "file": "wifi/fabrication/demo-wifi-qr3d-aimant-grave-110x128mm.3mf",
+      "sha256": "53eb7a31bd7257f6da04cd7a0eca09eb55c63a1d9d8123f6c84ec5dccf26cd26",
+      "geometry": [
+        {
+          "watertight": true,
+          "winding": true,
+          "volumeMm3": 41860.90700042332
+        },
+        {
+          "watertight": true,
+          "winding": true,
+          "volumeMm3": 6022.709344287671
+        }
+      ],
+      "bambu": {
+        "exit": 0,
+        "manifold": [
+          "yes"
+        ],
+        "parts": [
+          "13"
+        ]
+      },
+      "ok": true
+    }
+  ],
+  "assemblies": [
+    {
+      "preset": "avis",
+      "intersectionMm3": 2.1844622096978128e-05,
+      "toleranceMm3": 0.001,
+      "plateCenterY": 37.01158275673806,
+      "baseDepth": 63.607679999999995,
+      "assumption": "Centre géométrique de la plaque seule, densité uniforme ; pas un essai de stabilité réel.",
+      "ok": true
+    },
+    {
+      "preset": "menu",
+      "intersectionMm3": 2.1844622096978128e-05,
+      "toleranceMm3": 0.001,
+      "plateCenterY": 37.10222141373636,
+      "baseDepth": 63.696479999999994,
+      "assumption": "Centre géométrique de la plaque seule, densité uniforme ; pas un essai de stabilité réel.",
+      "ok": true
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,67 @@
+ATELIER QR 3D — JAMI
+DOSSIER DE FABRICATION
+==============================================
+
+Référence         DEMO-AVIS
+Objet             Chevalet
+Finition          Gravé
+Usage du QR       url
+
+DIMENSIONS ET ACCESSOIRES
+Plaque            100,0 × 132,5 × 2,80 mm
+Module            2,73 mm
+Matrice           33 × 33, version 2, correction M
+Socle séparé      68,0 × 63,6 × 16,0 mm
+Rainure           3,20 mm, insertion 12,0 mm
+Montage            Insérer la plaque dans la rainure, QR vers l’avant.
+                   La bande inférieure reste dans le pied, hors du QR.
+                   Le socle peut être conservé pour remplacer la plaque.
+Signature au dos  Jami — 14,2 × 4,1 mm, profondeur 0,40 mm
+
+RÉGLAGES À REPORTER DANS LE TRANCHEUR
+Machine visée     Bambu A1, buse 0,4 mm. Aucun G-code fourni.
+Matière           PLA contrasté ; ajuster les températures au filament utilisé.
+Hauteur courante  0,20 mm
+Première couche   0,20 mm — doit correspondre à ce calcul.
+Orientation       Plaque à plat, QR vers le haut. Socle dans un travail séparé.
+Base indicative   4 parois, remplissage 20 %, à adapter au résultat attendu.
+Supports          Pas de supports prévus ; contrôler les ponts des poches au dos.
+
+UN CHANGEMENT DE FILAMENT POUR LA PLAQUE
+Couches 1 à 11 : #1A1A1A.
+La dernière couche de cette couleur se termine à z = 2,20 mm.
+Changer AVANT la couche 12, dont la face supérieure sera à z = 2,40 mm.
+À partir de la couche 12 : #F2F2F2.
+Sans AMS : ajouter la pause/changement avant cette couche dans le trancheur.
+Avec AMS : vérifier la correspondance des deux composants et des bobines.
+Ne pas utiliser des couches adaptatives pour conserver ce calcul.
+
+CONTENU DU DOSSIER
+3MF de la plaque : assemblage aligné, deux couleurs visuelles.
+STL clair et sombre : même origine ; importer comme pièces d’un seul objet.
+STL complet : une géométrie unie ; utiliser le changement de couleur ci-dessus.
+STL du socle, le cas échéant : à imprimer séparément, dans une seule couleur.
+Aperçu SVG : face vectorielle du maillage, pas une photo de produit.
+Contrôle JSON : vérifications numériques des maillages, sans essai physique.
+
+CONTRÔLE DE LA COMMANDE
+1. Faire valider les textes, couleurs, dimensions et destination du QR.
+2. Scanner l’aperçu avec un téléphone ; vérifier qu’il ouvre le bon contenu.
+3. Contrôler le tranchage : deux couleurs, QR dégagé, pause au bon endroit.
+4. Après impression, vérifier le scan de face et en biais, puis les fixations.
+5. Pour un présentoir : vérifier l’insertion et la stabilité sur le comptoir.
+
+UTILISATION ET ENTRETIEN
+Prévu pour un usage intérieur. Éviter la chaleur et le soleil prolongé.
+Nettoyer avec un chiffon doux légèrement humide, sans solvant.
+Pas de revendication d’étanchéité, de tenue extérieure ou de charge.
+
+CONFIDENTIALITÉ
+Le QR et les fichiers de fabrication contiennent les informations encodées.
+Un QR wifi contient le mot de passe : garder ces fichiers privés.
+La destination du QR doit rester accessible ; aucun service de redirection fourni.
+
+GÉOMÉTRIE
+Volume géométrique : 74,87 cm³ (pas la consommation de filament).
+Moteur : Manifold 3.5.5.
+Les contrôles numériques ne remplacent pas un contrôle sur la pièce imprimée.

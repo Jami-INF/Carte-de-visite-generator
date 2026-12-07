@@ -1,331 +1,192 @@
-import { Mesh } from './mesh.js';
 import { decompose } from './rectangles.js';
 import { roundedRect, circle, standProfile, standMinHeight } from './profiles.js';
 import { solidsBounds, transformSolids } from './contours.js';
+import { toCCW, toCW } from './mesh.js';
 import { thinReport } from './features.js';
-import { invertGrid } from '../../lib/qr/matrix.js';
-import { snapToLayers, moduleStatus, MIN_TRAIT, DEFAULT_LAYER } from './params.js';
+import { signaturePockets } from './signature.js';
+import { initializeKernel, geometryScope, meshFromSolid } from './kernel.js';
+import { validateInput, assertDimensions, ModelValidationError } from './validation.js';
+import { snapToLayers, snapSurfaceToLayers, moduleStatus, MIN_TRAIT, DEFAULT_LAYER, QR_EDGE_CLEARANCE, STAND_INSERTION } from './params.js';
 
-// Assemblage des pièces d'un modèle, à partir d'une matrice QR, de
-// décorations déjà vectorisées (texte, logo) et des paramètres du
-// formulaire.
-//
-// Chaque pièce porte un rôle de couleur : `light` et `dark` forment le
-// code, `neutral` est une pièce annexe (le socle du chevalet) imprimée à
-// part.
-//
-// Décision structurante : les décorations sont posées dans la MÊME couche
-// de couleur que les modules du QR, à la même altitude. Le texte et le
-// logo ne coûtent donc aucun changement de filament supplémentaire — il
-// n'y en a toujours qu'un seul sur toute la pièce.
+const PADDING_ZONE = 2;
+const zoneHeight = (d) => d?.solids?.length ? solidsBounds(d.solids).h + 2 * PADDING_ZONE : 0;
 
-const PADDING_ZONE = 1.6; // marge autour d'une décoration, en mm
-
-/**
- * Pose les modules d'une matrice sous forme de boîtes.
- *
- * Point critique : la ligne 0 de la matrice est le HAUT du code. Sur la
- * plaque vue de dessus, Y croît vers le haut, il faut donc inverser l'axe.
- * Sans cette inversion le code sort en miroir — et un QR en miroir n'est
- * pas décodé par les appareils photo de téléphone.
- */
-function addModules(mesh, grid, { x0, y0, module: m, z, height, size }) {
-  const rects = decompose(grid);
-  for (const r of rects) {
-    mesh.addBox(
-      x0 + r.x * m,
-      y0 + (size - r.y - r.h) * m, // inversion de l'axe vertical
-      z,
-      r.w * m,
-      r.h * m,
-      height,
-    );
-  }
-  return rects.length;
-}
-
-// Hauteur occupée par une décoration, marges comprises.
-function zoneHeight(decoration) {
-  if (!decoration?.solids?.length) return 0;
-  const b = solidsBounds(decoration.solids);
-  return b ? b.h + 2 * PADDING_ZONE : 0;
-}
-
-// Centre une décoration dans sa bande et l'extrude.
-function addDecoration(mesh, decoration, { centerX, centerY, z, height }) {
-  const b = solidsBounds(decoration.solids);
-  if (!b) return 0;
-  const dx = centerX - (b.x0 + b.w / 2);
-  const dy = centerY - (b.y0 + b.h / 2);
-  let count = 0;
-  for (const s of transformSolids(decoration.solids, { dx, dy })) {
-    mesh.addSlab({ outline: s.outline, through: s.holes, z0: z, z1: z + height });
-    count++;
-  }
-  return count;
-}
-
-export function buildModel({
-  kind = 'plaque',
-  mode = 'grave',
-  matrix,
-  params,
-  decorations = {},
-  layerHeight = DEFAULT_LAYER,
-}) {
+// Toute la géométrie finale est construite par profils puis booléens
+// Manifold : ni faces internes dans le STL complet, ni boîtes superposées.
+export async function buildModel({ kind = 'plaque', mode = 'grave', matrix, params, decorations = {}, signature = null, layerHeight = DEFAULT_LAYER, firstLayerHeight = 0.2 }) {
   if (!matrix) return null;
-
-  const warnings = [];
-  const { grid, size: N } = matrix;
-  const m = params.module;
-
-  // --- dimensions ---------------------------------------------------------
-  const field = N * m; // côté du champ QR, zone de silence comprise
-  const margin = Math.max(0, params.margin ?? 0);
-
-  const hautZone = zoneHeight(decorations.top);
-  const basZone = zoneHeight(decorations.bottom);
-
-  const plateW = field + 2 * margin;
-  // La languette appartient au porte-clés : conditionnée ici, elle ne
-  // rallonge pas non plus la plaque des autres modèles.
-  const tab = kind === 'porte-cles' ? Math.max(0, params.tab ?? 0) : 0;
-  const plateH = margin + basZone + field + hautZone + margin + tab;
-
-  // Origine du champ QR : au-dessus de la bande basse.
-  const fieldX0 = margin;
-  const fieldY0 = margin + basZone;
-
-  // Les épaisseurs sont ramenées à un multiple de la hauteur de couche :
-  // une plaque de 2,05 mm en couches de 0,2 n'existe pas.
-  const t = snapToLayers(params.thickness, layerHeight);
-  const relief = snapToLayers(params.relief, layerHeight);
-  const engrave = snapToLayers(params.engrave, layerHeight);
-
+  const p = validateInput({ kind, mode, params, matrix, layerHeight, firstLayerHeight });
+  const N = matrix.size;
+  const m = p.targetWidth != null ? (p.targetWidth - 2 * p.margin) / N : p.module;
   const status = moduleStatus(m);
-
-  // --- profils ------------------------------------------------------------
-  const footprint = roundedRect(0, 0, plateW, plateH, params.radius ?? 0);
-
-  // Les perçages sont conditionnés au modèle, pas seulement aux cotes :
-  // un état relu du stockage peut porter les réglages d'un autre objet,
-  // et on ne veut pas d'un logement d'aimant invisible sous une plaque.
+  const field = N * m;
+  const t = snapSurfaceToLayers(p.thickness, layerHeight, firstLayerHeight);
+  const relief = snapToLayers(p.relief, layerHeight);
+  const engrave = snapToLayers(p.engrave, layerHeight);
+  const topBand = zoneHeight(decorations.top);
+  const bottomBand = zoneHeight(decorations.bottom);
+  const insertionBand = kind === 'chevalet' ? STAND_INSERTION + 2 : 0;
+  const mountingBand = kind === 'murale' ? 8 : 0;
+  const plateW = field + 2 * p.margin;
+  const bodyH = field + topBand + bottomBand + 2 * p.margin + insertionBand + 2 * mountingBand;
+  const tab = kind === 'porte-cles' ? p.tab : 0;
+  const plateH = bodyH + tab;
+  assertDimensions({ plateW, plateH, thickness: t.height, engrave: engrave.height, mode, layerHeight });
+  const baseHeight = mode === 'grave' ? t.height - engrave.height : t.height;
+  const totalHeight = mode === 'grave' ? t.height : t.height + relief.height;
+  const fieldX0 = p.margin;
+  const fieldY0 = p.margin + insertionBand + mountingBand + bottomBand;
+  const warnings = [];
+  const errors = [];
+  const bodyOutline = roundedRect(0, 0, plateW, bodyH, p.radius, 12);
   const through = [];
-  if (tab > 0 && params.hole > 0) {
-    const r = params.hole / 2;
-    const cy = plateH - tab / 2;
-    if (r + 1.2 > tab / 2) {
-      warnings.push(
-        `Le trou de ${params.hole} mm laisse moins de 1,2 mm de matière ` +
-          `autour : agrandissez la languette ou réduisez le trou.`,
-      );
-    }
-    through.push(circle(plateW / 2, cy, r));
+  if (kind === 'porte-cles') through.push(circle(plateW / 2, bodyH + tab / 2, p.hole / 2));
+  if (kind === 'murale') {
+    through.push(circle(plateW / 2, p.margin + 4, p.hole / 2));
+    through.push(circle(plateW / 2, bodyH - p.margin - 4, p.hole / 2));
   }
-
-  const pocketsBottom = [];
-  const magnetDiam = kind === 'aimant' ? (params.magnet ?? 0) : 0;
-  if (magnetDiam > 0) {
-    const depth = params.magnetDepth ?? 2.2;
-    const base = mode === 'grave' ? t.height - engrave.height : t.height;
-    const maxDepth = base - 0.8;
-    const used = Math.min(depth, Math.max(0, maxDepth));
-    if (used < depth) {
-      warnings.push(
-        `Logement d'aimant ramené à ${used.toFixed(1)} mm : au-delà il ` +
-          `déboucherait. Épaississez la plaque pour un aimant plus épais.`,
-      );
+  const pockets = [];
+  if (kind === 'aimant' && p.magnet > 0) {
+    const count = p.magnetCount ?? 1;
+    const diameter = p.magnet + 0.4;
+    const centers = count === 2 ? [plateW * 0.28, plateW * 0.72] : [plateW / 2];
+    if (centers[0] - diameter / 2 < p.margin || (count === 2 && centers[1] - centers[0] < diameter + 2)) {
+      throw new ModelValidationError(['Les logements d’aimant sont trop grands : réduisez leur diamètre ou agrandissez la plaque.']);
     }
-    if (used > 0.4) {
-      pocketsBottom.push({
-        profile: circle(plateW / 2, fieldY0 + field / 2, (magnetDiam + 0.4) / 2),
-        depth: used,
-      });
+    if (baseHeight - p.magnetDepth < 0.8 - 1e-6) {
+      throw new ModelValidationError(['Le logement d’aimant laisserait moins de 0,8 mm de fond. Épaississez la plaque ou réduisez sa profondeur.']);
     }
+    for (const x of centers) pockets.push({ profile: circle(x, fieldY0 + field / 2, diameter / 2), depth: p.magnetDepth });
   }
+  const marking = signaturePockets({ signature, footprint: bodyOutline, obstacles: [...through, ...pockets.map((v) => v.profile)], baseHeight, layerHeight, plateW });
+  pockets.push(...marking.pockets);
+  if (marking.warning) warnings.push(marking.warning);
+  if (kind === 'porte-cles' && plateW > 65) warnings.push('Ce contenu donne un grand porte-clés. Pour un objet de poche, utilisez une adresse plus courte ou choisissez une plaque.');
 
-  // --- pièces -------------------------------------------------------------
-  const parts = [];
-  let rectCount = 0;
-  let changeZ;
-  let decorZ;
-  let decorHeight;
-  let decorMesh;
-
-  if (mode === 'relief') {
-    const plate = new Mesh('plaque');
-    plate.addSlab({ outline: footprint, z0: 0, z1: t.height, through, pocketsBottom });
-
-    const modules = new Mesh('modules');
-    rectCount = addModules(modules, grid, {
-      x0: fieldX0,
-      y0: fieldY0,
-      module: m,
-      z: t.height,
-      height: relief.height,
-      size: N,
-    });
-
-    changeZ = t.height;
-    decorZ = t.height;
-    decorHeight = relief.height;
-    decorMesh = modules;
-    parts.push({ mesh: plate, role: 'light' }, { mesh: modules, role: 'dark' });
-  } else {
-    // Mode gravé : socle sombre, puis couche claire percée aux modules.
-    // La marge reste sombre et forme un cadre — c'est voulu : le contraste
-    // en est renforcé et la surface claire reste parfaitement plane.
-    const baseTop = t.height - engrave.height;
-    if (baseTop <= 0) {
-      warnings.push(
-        `Profondeur de gravure (${engrave.height} mm) trop grande pour une ` +
-          `plaque de ${t.height} mm.`,
-      );
+  const kernel = await initializeKernel();
+  const scope = geometryScope(kernel);
+  const { own, section } = scope;
+  try {
+    const outline = section([toCCW(bodyOutline)]);
+    let footprint = outline;
+    if (tab > 0) {
+      const loop = section([roundedRect(plateW / 2 - 9, bodyH - 4, 18, tab + 4, 6, 12)]);
+      footprint = own(outline.add(loop));
     }
-    const z = Math.max(layerHeight, baseTop);
-
-    const base = new Mesh('socle');
-    base.addSlab({ outline: footprint, z0: 0, z1: z, through, pocketsBottom });
-
-    const lightLayer = new Mesh('couche-claire');
-    rectCount = addModules(lightLayer, invertGrid(grid), {
-      x0: fieldX0,
-      y0: fieldY0,
-      module: m,
-      z,
-      height: engrave.height,
-      size: N,
-    });
-
-    changeZ = z;
-    decorZ = z;
-    decorHeight = engrave.height;
-    decorMesh = lightLayer;
-    parts.push({ mesh: base, role: 'dark' }, { mesh: lightLayer, role: 'light' });
-  }
-
-  // --- décorations --------------------------------------------------------
-  // Posées dans la couche du QR : aucun changement de filament de plus.
-  const decorInfo = [];
-  for (const [place, decoration] of [
-    ['bottom', decorations.bottom],
-    ['top', decorations.top],
-  ]) {
-    if (!decoration?.solids?.length) continue;
-
-    const hauteur = place === 'bottom' ? basZone : hautZone;
-    const centerY =
-      place === 'bottom'
-        ? margin + basZone / 2
-        : margin + basZone + field + hautZone / 2;
-
-    const pieces = addDecoration(decorMesh, decoration, {
-      centerX: plateW / 2,
-      centerY,
-      z: decorZ,
-      height: decorHeight,
-    });
-
-    const b = solidsBounds(decoration.solids);
-    if (b && b.w > plateW - 2 * margin) {
-      warnings.push(
-        `${decoration.label ?? 'La décoration'} déborde de la plaque ` +
-          `(${b.w.toFixed(1)} mm pour ${(plateW - 2 * margin).toFixed(1)} mm ` +
-          `disponibles) : réduisez sa taille ou agrandissez le QR.`,
-      );
+    let surface = footprint;
+    if (through.length) surface = own(surface.subtract(section(through.map(toCCW))));
+    const rects = decompose(matrix.grid);
+    const qrRings = rects.map((r) => roundedRect(fieldX0 + r.x * m, fieldY0 + (N - r.y - r.h) * m, r.w * m, r.h * m, 0));
+    // Un retrait de 0,01 mm sur le contour des régions sombres sépare les
+    // contacts diagonaux d'épaisseur nulle. L'effet est inférieur à 1,3 %
+    // d'un module de 1,6 mm ; la matrice et sa zone de silence restent intactes.
+    const qr = own(section(qrRings).offset(-QR_EDGE_CLEARANCE, 'Square'));
+    const decorationSections = [];
+    const decorInfo = [];
+    for (const [place, d] of [['bottom', decorations.bottom], ['top', decorations.top]]) {
+      if (!d?.solids?.length) continue;
+      const b = solidsBounds(d.solids);
+      const centerY = place === 'bottom'
+        ? p.margin + insertionBand + mountingBand + bottomBand / 2
+        : fieldY0 + field + topBand / 2;
+      const placed = transformSolids(d.solids, { dx: plateW / 2 - (b.x0 + b.w / 2), dy: centerY - (b.y0 + b.h / 2) });
+      if (b.w > field + 1e-6) errors.push(`${d.label ?? 'La décoration'} dépasse les ${field.toFixed(1)} mm disponibles. Raccourcissez le texte, réduisez sa taille ou agrandissez la plaque.`);
+      const thin = thinReport(d.solids, MIN_TRAIT);
+      if (thin && !thin.ok) errors.push(`${d.label ?? 'La décoration'} présente des traits trop fins pour une buse de 0,4 mm. Agrandissez-la ou choisissez une police plus épaisse.`);
+      const rings = placed.flatMap((s) => [toCCW(s.outline), ...s.holes.map(toCW)]);
+      decorationSections.push(section(rings));
+      decorInfo.push({ place, kind: d.kind, width: b.w, height: b.h, pieces: d.solids.length, thin: thin?.lostFraction ?? null });
     }
-
-    // Contrôle de finesse : ce qui est plus étroit que la largeur minimale
-    // ne sortira pas de la buse, quel que soit le soin apporté au reste.
-    const finesse = thinReport(decoration.solids, MIN_TRAIT);
-    if (finesse && !finesse.ok) {
-      warnings.push(
-        `${decoration.label ?? 'La décoration'} a des traits plus fins que ` +
-          `${MIN_TRAIT} mm sur ${Math.round(finesse.lostFraction * 100)} % de ` +
-          `sa surface : ils ne sortiront pas d'une buse de 0,4 mm. ` +
-          `${decoration.kind === 'text' ? 'Agrandissez le texte ou prenez une graisse plus forte.' : 'Épaississez les traits du logo ou agrandissez-le.'}`,
-      );
+    const ink = decorationSections.length ? own(kernel.CrossSection.union([qr, ...decorationSections])) : qr;
+    let base = own(surface.extrude(baseHeight));
+    for (const pocket of pockets) {
+      const profile = section([toCCW(pocket.profile), ...(pocket.holes ?? []).map(toCW)]);
+      const cut = own(own(profile.extrude(pocket.depth + 0.02)).translate([0, 0, -0.02]));
+      base = own(base.subtract(cut));
     }
-
-    decorInfo.push({
-      place,
-      kind: decoration.kind,
-      pieces,
-      width: b?.w ?? 0,
-      height: b?.h ?? 0,
-      thin: finesse ? finesse.lostFraction : null,
-    });
-  }
-
-  // --- socle du chevalet --------------------------------------------------
-  let stand = null;
-  if (kind === 'chevalet') {
-    const tilt = params.tilt ?? 15;
-    const slotW = t.height + 0.4; // jeu d'insertion
-    const slotDepth = Math.min(12, Math.max(7, plateH * 0.14));
-    const length = 26;
-    const height = Math.max(
-      12,
-      standMinHeight({ slotW, slotDepth, tiltDeg: tilt }) + 4,
-    );
-    const width = Math.min(45, Math.max(22, plateW * 0.55));
-
-    stand = new Mesh('chevalet');
-    stand
-      .addSlab({
-        outline: standProfile({ length, height, slotW, slotDepth, tiltDeg: tilt }),
-        z0: 0,
-        z1: width,
-      })
-      // Le profil est dessiné en coupe : on le bascule pour qu'il repose
-      // sur le plateau, rainure vers le haut.
-      .rotateX90()
-      .translate(plateW + 10, width, 0);
-
-    parts.push({ mesh: stand, role: 'neutral' });
-    warnings.push(
-      `Le socle s'imprime dans un travail séparé : un changement de ` +
-        `filament s'applique à toute la hauteur du plateau, il teinterait ` +
-        `le socle au même niveau.`,
-    );
-  }
-
-  // --- synthèse -----------------------------------------------------------
-  const volumes = {};
-  let triangles = 0;
-  for (const p of parts) {
-    volumes[p.role] = (volumes[p.role] ?? 0) + p.mesh.volume();
-    triangles += p.mesh.triangleCount;
-  }
-
-  const changeLayer = Math.round(changeZ / layerHeight) + 1;
-
-  return {
-    parts,
-    warnings,
-    status,
-    info: {
-      matrixSize: N,
-      rawSize: matrix.raw,
-      version: matrix.version,
-      ecc: matrix.ecc,
-      module: m,
-      field,
-      plateW,
-      plateH,
-      totalHeight: mode === 'relief' ? t.height + relief.height : t.height,
-      thickness: t,
-      relief,
-      engrave,
-      rectCount,
-      triangles,
-      volumes,
-      volumeCm3: Object.values(volumes).reduce((a, b) => a + b, 0) / 1000,
-      layerHeight,
-      changeZ,
-      changeLayer,
-      decorations: decorInfo,
-      stand: stand ? stand.bbox()?.size : null,
-    },
-  };
+    let upperProfile;
+    if (mode === 'grave') {
+      const face = p.frame > 0 ? own(surface.offset(-p.frame, 'Round', 2, 48)) : surface;
+      upperProfile = own(face.subtract(ink));
+    } else {
+      upperProfile = ink;
+      if (p.frame > 0) {
+        const inside = own(surface.offset(-p.frame, 'Round', 2, 48));
+        const frame = own(surface.subtract(inside));
+        upperProfile = own(ink.add(frame));
+      }
+      upperProfile = own(upperProfile.intersect(surface));
+    }
+    // Supprime en 2D les segments sous le micron créés par les offsets,
+    // avant l'extrusion : ils s'écraseraient à l'export float32 du STL.
+    upperProfile = own(upperProfile.simplify(0.001));
+    const upperHeight = mode === 'grave' ? engrave.height : relief.height;
+    const upper = own(own(upperProfile.extrude(upperHeight)).translate([0, 0, baseHeight]));
+    const full = own(kernel.Manifold.union([base, upper]));
+    const parts = [
+      { mesh: meshFromSolid(base, 'plaque'), role: mode === 'grave' ? 'dark' : 'light' },
+      { mesh: meshFromSolid(upper, mode === 'grave' ? 'face-claire' : 'qr-et-texte'), role: mode === 'grave' ? 'light' : 'dark' },
+    ];
+    const completeMesh = meshFromSolid(full, 'plaque-complete');
+    let stand = null;
+    let assembly = null;
+    if (kind === 'chevalet') {
+      const tilt = p.tilt ?? 15;
+      const slotW = t.height + 0.4;
+      const slotDepth = STAND_INSERTION;
+      const length = Math.min(95, Math.max(50, plateH * 0.48));
+      const width = Math.min(90, Math.max(45, plateW * 0.68));
+      const height = Math.max(16, standMinHeight({ slotW, slotDepth, tiltDeg: tilt }) + 3);
+      // La plaque penche vers l'arrière : face dirigée vers la personne
+      // qui scanne depuis le dessus du comptoir. Le pied s'étend derrière.
+      const slotCenter = length * 0.36;
+      const profile = standProfile({ length, height, slotW, slotDepth, tiltDeg: -tilt, slotCenter, bevel: 1.2, ramp: true });
+      const solid = own(own(section([toCCW(profile)]).extrude(width)).rotate([90, 0, 90]));
+      const positioned = own(solid.translate([plateW + 10, 0, 0]));
+      stand = meshFromSolid(positioned, 'socle');
+      parts.push({ mesh: stand, role: 'neutral' });
+      const a = tilt * Math.PI / 180;
+      const xR = slotCenter + slotW / (2 * Math.cos(a));
+      const floorY = xR - slotDepth * Math.sin(a) - slotW * Math.cos(a) / 2;
+      const floorZ = height - slotDepth * Math.cos(a) + slotW * Math.sin(a) / 2;
+      assembly = {
+        angle: 90 - tilt,
+        plateY: floorY + t.height * Math.cos(a) / 2,
+        plateZ: floorZ - t.height * Math.sin(a) / 2,
+        standX: (plateW - width) / 2 - (plateW + 10),
+        depth: length, width, slot: slotW, insertion: slotDepth,
+      };
+      warnings.push('Imprimez la plaque et le socle séparément. La plaque s’insère sans colle ; vérifiez l’ajustement avant fabrication en série.');
+    }
+    const volumes = {};
+    let triangles = 0;
+    for (const part of parts) {
+      volumes[part.role] = (volumes[part.role] ?? 0) + part.mesh.volume();
+      triangles += part.mesh.triangleCount;
+    }
+    for (const mesh of [...parts.map((p) => p.mesh), completeMesh]) {
+      const check = mesh.checkManifold();
+      if (!check.ok || mesh.volume() <= 0) {
+        const error = new Error('Une géométrie ne passe pas le contrôle de maillage. Essayez un autre texte ou des dimensions plus grandes. Aucun fichier défectueux n’a été exporté.');
+        error.geometry = { name: mesh.name, ...check };
+        throw error;
+      }
+    }
+    if (errors.length) { status.level = 'block'; status.message = errors.join(' '); }
+    return {
+      parts, completeMesh, warnings, errors, status,
+      info: {
+        matrixSize: N, rawSize: matrix.raw, version: matrix.version, ecc: matrix.ecc,
+        module: m, field, plateW, plateH, bodyH, totalHeight, thickness: t, relief, engrave,
+        rectCount: rects.length, triangles, volumes,
+        volumeCm3: Object.values(volumes).reduce((a, b) => a + b, 0) / 1000,
+        layerHeight, firstLayerHeight, changeZ: baseHeight, changeLayer: Math.round((baseHeight - firstLayerHeight) / layerHeight) + 2,
+        decorations: decorInfo, signature: marking.info, stand: stand?.bbox().size ?? null,
+        assembly, fieldX0, fieldY0, insertionBand, frame: p.frame,
+        magnets: kind === 'aimant' && p.magnet > 0 ? { count: p.magnetCount ?? 1, diameter: p.magnet, pocketDiameter: p.magnet + 0.4, depth: p.magnetDepth } : null,
+        mounting: kind === 'murale' ? { count: 2, diameter: p.hole, distance: bodyH - 2 * p.margin - 8 } : null,
+        kernel: 'Manifold 3.5.5', qrEdgeClearance: QR_EDGE_CLEARANCE,
+      },
+    };
+  } finally { scope.dispose(); }
 }

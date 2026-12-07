@@ -19,7 +19,7 @@ import { meshToStl } from '../src/qr3d/export/stl.js';
 import { buildBundle } from '../src/qr3d/export/bundle.js';
 import { MODELS, MODES, DEFAULT_COLORS, MIN_TRAIT } from '../src/qr3d/geometry/params.js';
 import { solidsBounds, signedArea } from '../src/qr3d/geometry/contours.js';
-import { thinReport } from '../src/qr3d/geometry/features.js';
+import { thinReport, rasterize } from '../src/qr3d/geometry/features.js';
 import {
   loadFont,
   textToSolids,
@@ -28,6 +28,8 @@ import {
   FONTS,
 } from '../src/qr3d/text/outline.js';
 import { bitmapToSolids, fillDiagonalPinches } from '../src/qr3d/image/trace.js';
+import { buildSignature } from '../src/qr3d/lib/signature.js';
+import { LAYER_HEIGHTS } from '../src/qr3d/geometry/params.js';
 
 const decodeQr = jsQRmod.default ?? jsQRmod;
 
@@ -136,7 +138,7 @@ const built = {};
   const matrix = buildMatrix('https://exemple.fr/m', 'M');
   for (const kind of Object.keys(MODELS)) {
     for (const mode of Object.keys(MODES)) {
-      const model = buildModel({
+      const model = await buildModel({
         kind,
         mode,
         matrix,
@@ -175,6 +177,8 @@ console.log('\nA5 — exports');
     mode: 'grave',
     info: model.info,
     parts: model.parts,
+    completeMesh: model.completeMesh,
+    status: model.status,
     colors: DEFAULT_COLORS,
     payloadKind: 'Site web',
   });
@@ -185,12 +189,21 @@ console.log('\nA5 — exports');
       'LISEZ-MOI.txt' in entries,
     Object.keys(entries).join(', '));
 
-  const inner = unzipSync(entries[`${name}.3mf`]);
+  const inner = unzipSync(entries[`fabrication/${name}.3mf`]);
   const xml = strFromU8(inner['3D/3dmodel.model']);
   ok('3MF : unité millimètre', xml.includes('unit="millimeter"'));
   ok('3MF : deux matériaux', (xml.match(/<base /g) ?? []).length === 2);
-  ok('3MF : deux objets construits', (xml.match(/<item /g) ?? []).length === 2);
+  ok('3MF : un assemblage construit', (xml.match(/<item /g) ?? []).length === 1);
+  ok('3MF : les deux couleurs restent liées', (xml.match(/<component /g) ?? []).length === 2);
   ok('3MF : XML équilibré', xml.trim().endsWith('</model>'));
+
+  const standModel = built['chevalet/grave'];
+  const standBundle = buildBundle({ kind: 'chevalet', mode: 'grave', ...standModel, colors: DEFAULT_COLORS, payloadKind: 'Site web' });
+  const standEntries = unzipSync(standBundle.files[`fabrication/${standBundle.name}.3mf`]);
+  const standXml = strFromU8(standEntries['3D/3dmodel.model']);
+  ok('3MF chevalet : le socle reste séparé des deux couleurs',
+    (standXml.match(/<item /g) ?? []).length === 1 && Object.keys(standBundle.files).some((name) => name.endsWith('-socle.stl')) &&
+    (standXml.match(/<component /g) ?? []).length === 2);
 
   console.log(`  → ${name} : ${(zip.length / 1024).toFixed(1)} Ko pour le lot complet`);
 }
@@ -198,14 +211,14 @@ console.log('\nA5 — exports');
 console.log('\nA6 — garde-fou de taille de module');
 {
   const matrix = buildMatrix('https://exemple.fr', 'M');
-  const small = buildModel({
+  const small = await buildModel({
     kind: 'plaque',
     mode: 'grave',
     matrix,
     params: { ...MODELS.plaque.defaults, module: 1.2 },
   });
   ok('module 1,2 mm → bloqué', small.status.level === 'block', small.status.message?.slice(0, 48));
-  const limit = buildModel({
+  const limit = await buildModel({
     kind: 'plaque',
     mode: 'grave',
     matrix,
@@ -219,7 +232,7 @@ console.log('\nA6 — garde-fou de taille de module');
 console.log('\nA8 — décodage du maillage produit (anti-miroir)');
 
 // Rastérise les faces horizontales supérieures d'un maillage.
-function rasterTopFaces(mesh, zTarget, bounds, pxPerMm) {
+export function rasterTopFaces(mesh, zTarget, bounds, pxPerMm) {
   const { x0, y0, x1, y1 } = bounds;
   const w = Math.ceil((x1 - x0) * pxPerMm);
   const h = Math.ceil((y1 - y0) * pxPerMm);
@@ -260,7 +273,7 @@ for (const mode of ['relief', 'grave']) {
   const payload = 'https://exemple.fr/salon';
   const matrix = buildMatrix(payload, 'M');
   const params = MODELS.plaque.defaults;
-  const model = buildModel({ kind: 'plaque', mode, matrix, params, layerHeight: 0.2 });
+  const model = await buildModel({ kind: 'plaque', mode, matrix, params, layerHeight: 0.2 });
   const { info } = model;
 
   const bounds = { x0: 0, y0: 0, x1: info.plateW, y1: info.plateH };
@@ -393,7 +406,7 @@ console.log('\nA12 — plaque avec texte, décodage compris');
   };
 
   for (const mode of ['grave', 'relief']) {
-    const model = buildModel({
+    const model = await buildModel({
       kind: 'plaque',
       mode,
       matrix,
@@ -441,7 +454,71 @@ console.log('\nA12 — plaque avec texte, décodage compris');
   }
 }
 
+// --- A13 : signature au dos -----------------------------------------------
+console.log('\nA13 — signature gravée au dos');
+{
+  const signature = await buildSignature(true);
+  ok('signature désactivée → aucune géométrie', await buildSignature(false) === null);
+  ok('signature adaptée à la buse 0,4', thinReport(signature.solids, MIN_TRAIT)?.ok);
+  const area = signature.solids.reduce((sum, s) => sum +
+    Math.abs(signedArea(s.outline)) - s.holes.reduce((n, r) => n + Math.abs(signedArea(r)), 0), 0);
+  const matrix = buildMatrix('https://exemple.fr/contact');
+
+  for (const kind of Object.keys(MODELS)) {
+    for (const mode of Object.keys(MODES)) {
+      for (const layerHeight of LAYER_HEIGHTS) {
+        const options = { kind, mode, layerHeight, matrix, params: MODELS[kind].defaults };
+        const plain = await buildModel(options);
+        const marked = await buildModel({ ...options, signature });
+        const baseRole = mode === 'grave' ? 'dark' : 'light';
+        const base = marked.parts.find((p) => p.role === baseRole).mesh;
+        const info = marked.info.signature;
+        const removed = plain.info.volumes[baseRole] - marked.info.volumes[baseRole];
+        const qrRole = mode === 'grave' ? 'light' : 'dark';
+        const unchanged = JSON.stringify(plain.parts.find((p) => p.role === qrRole).mesh.v) ===
+          JSON.stringify(marked.parts.find((p) => p.role === qrRole).mesh.v);
+        ok(`${kind}/${mode}/${layerHeight} : signature fermée, volume et QR conservés`,
+          !!info && base.checkClosed().ok && unchanged &&
+          Math.abs(removed - area * info.depth) < 0.003 &&
+          marked.info.changeZ === plain.info.changeZ && marked.info.plateH === plain.info.plateH &&
+          marked.info.totalHeight === plain.info.totalHeight);
+      }
+    }
+  }
+
+  // Lire le dos en retournant la plaque autour de Y. La gravure doit
+  // correspondre au texte d'origine, contreforme du « a » comprise.
+  const marked = await buildModel({ matrix, params: MODELS.plaque.defaults, signature });
+  const back = new Mesh('dos');
+  const v = marked.parts.find((p) => p.role === 'dark').mesh.v;
+  for (let i = 0; i < v.length; i += 3) back.v.push(marked.info.plateW - v[i], v[i + 1], -v[i + 2]);
+  const expected = rasterize(signature.solids, 12);
+  const bounds = solidsBounds(signature.solids);
+  const dx = (marked.info.plateW - bounds.w) / 2 - bounds.x0;
+  const dy = 3 - bounds.y0;
+  const actual = rasterTopFaces(back, 0, {
+    x0: expected.x0 + dx, y0: expected.y0 + dy,
+    x1: expected.x0 + dx + expected.w / 12,
+    y1: expected.y0 + dy + expected.h / 12,
+  }, 12);
+  let matches = 0;
+  for (let y = 0; y < expected.h; y++) for (let x = 0; x < expected.w; x++) {
+    if (expected.grid[y * expected.w + x] === 1 - actual.hit[y * actual.w + x]) matches++;
+  }
+  ok('le nom est lisible au dos, sans miroir ni lettre pleine', matches / expected.grid.length > 0.99);
+
+  const thin = await buildModel({ matrix, params: { ...MODELS.plaque.defaults, thickness: 1.4 }, signature });
+  ok('plaque trop mince : signature omise avec explication', !thin.info.signature && thin.warnings.some((w) => w.startsWith('Signature omise')));
+  let crowdedBlocked = false;
+  try { await buildModel({ kind: 'aimant', matrix, params: { ...MODELS.aimant.defaults, magnet: 70 }, signature }); }
+  catch { crowdedBlocked = true; }
+  ok('grand logement d’aimant hors limites : bloqué', crowdedBlocked);
+  const bundle = buildBundle({ kind: 'plaque', mode: 'grave', ...marked, colors: DEFAULT_COLORS, payloadKind: 'Site web' });
+  ok('la fiche du lot mentionne la gravure', strFromU8(unzipSync(bundle.zip)['LISEZ-MOI.txt']).includes('Signature au dos  Jami'));
+}
+
 // --- bilan ----------------------------------------------------------------
 console.log(`\n${'─'.repeat(50)}`);
 console.log(`${pass} réussis, ${fail} échoués`);
-process.exit(fail === 0 ? 0 : 1);
+export const geometryResults = { pass, fail };
+if (fail) process.exitCode = 1;

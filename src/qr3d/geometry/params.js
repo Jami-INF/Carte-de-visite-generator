@@ -19,6 +19,10 @@ export const TRAIT_SUR = 1.2;
 
 export const LAYER_HEIGHTS = [0.08, 0.12, 0.16, 0.2, 0.28];
 export const DEFAULT_LAYER = 0.2;
+export const DEFAULT_FIRST_LAYER = 0.2;
+export const MAX_PLATE = 240; // marge sur un plateau A1 de 256 mm
+export const QR_EDGE_CLEARANCE = 0.01; // microjeu contre les contacts par arête
+export const STAND_INSERTION = 12;
 
 // Zones de décoration, au-dessus et au-dessous du code.
 export const ZONE_TYPES = {
@@ -73,6 +77,11 @@ export function snapToLayers(height, layerHeight = DEFAULT_LAYER) {
   return { count, height: +(count * layerHeight).toFixed(3) };
 }
 
+export function snapSurfaceToLayers(height, layerHeight = DEFAULT_LAYER, firstLayerHeight = DEFAULT_FIRST_LAYER) {
+  const count = Math.max(1, Math.round((height - firstLayerHeight) / layerHeight) + 1);
+  return { count, height: +(firstLayerHeight + (count - 1) * layerHeight).toFixed(3) };
+}
+
 // Les modèles de produit. `defaults` sert à l'initialisation du formulaire.
 export const MODELS = {
   plaque: {
@@ -80,11 +89,12 @@ export const MODELS = {
     hint: 'À poser ou à coller. Le modèle de base.',
     defaults: {
       module: 2.4,
-      thickness: 2.0,
+      thickness: 2.8,
       relief: 0.8,
       engrave: 0.6,
       margin: 4,
-      radius: 3,
+      radius: 6,
+      frame: 1.2,
       tab: 0,
       hole: 0,
       magnet: 0,
@@ -95,13 +105,14 @@ export const MODELS = {
     hint: 'Languette percée. Garder le contenu très court.',
     defaults: {
       module: 1.8,
-      thickness: 2.4,
+      thickness: 2.8,
       relief: 0.6,
       engrave: 0.6,
       margin: 3,
       radius: 3,
-      tab: 9,
-      hole: 4,
+      frame: 1.2,
+      tab: 10,
+      hole: 4.5,
       magnet: 0,
     },
   },
@@ -110,31 +121,42 @@ export const MODELS = {
     hint: 'Logement pour aimant néodyme collé au dos.',
     defaults: {
       module: 2.2,
-      thickness: 3.4,
+      thickness: 3.6,
       relief: 0.8,
       engrave: 0.6,
       margin: 4,
-      radius: 3,
+      radius: 6,
+      frame: 1.2,
       tab: 0,
       hole: 0,
-      magnet: 20,
-      magnetDepth: 2.2,
+      magnet: 10,
+      magnetDepth: 2,
+      magnetCount: 2,
     },
   },
   chevalet: {
     label: 'Chevalet',
-    hint: 'Plaque + socle incliné à imprimer à part.',
+    hint: 'Plaque remplaçable et socle large. Idéal sur un comptoir.',
     defaults: {
       module: 2.6,
-      thickness: 2.4,
+      thickness: 2.8,
       relief: 0.8,
       engrave: 0.6,
       margin: 5,
-      radius: 3,
+      radius: 6,
+      frame: 1.2,
       tab: 0,
       hole: 0,
       magnet: 0,
       tilt: 15,
+    },
+  },
+  murale: {
+    label: 'Murale',
+    hint: 'Deux trous de fixation hors du QR. Vis et chevilles non fournies.',
+    defaults: {
+      module: 2.4, thickness: 3.2, relief: 0.6, engrave: 0.6,
+      margin: 4, radius: 6, frame: 1.2, hole: 4, tab: 0, magnet: 0,
     },
   },
 };
@@ -142,7 +164,7 @@ export const MODELS = {
 export const MODES = {
   grave: {
     label: 'Gravé',
-    hint: 'Surface plane, modules en creux, protégés. Recommandé.',
+    hint: 'Face claire, QR et texte en creux. Les détails sont protégés.',
   },
   relief: {
     label: 'En relief',

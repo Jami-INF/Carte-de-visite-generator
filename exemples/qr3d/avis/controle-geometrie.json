@@ -1,0 +1,65 @@
+{
+  "generator": "Atelier QR 3D — Jami",
+  "version": 2,
+  "reference": "DEMO-AVIS",
+  "dimensionsMm": [
+    100,
+    132.516,
+    2.8
+  ],
+  "kernel": "Manifold 3.5.5",
+  "qrEdgeClearanceMm": 0.01,
+  "assembly": {
+    "angle": 75,
+    "plateY": 21.256192982168066,
+    "plateZ": 4.460653893551684,
+    "standX": -94,
+    "depth": 63.607679999999995,
+    "width": 68,
+    "slot": 3.1999999999999997,
+    "insertion": 12
+  },
+  "magnets": null,
+  "mounting": null,
+  "layers": {
+    "normal": 0.2,
+    "first": 0.2,
+    "changeBefore": 12,
+    "baseTop": 2.1999999999999997
+  },
+  "plate": {
+    "ok": true,
+    "boundaryEdges": 0,
+    "nonManifoldEdges": 0,
+    "degenerate": 0,
+    "nonFinite": false
+  },
+  "parts": [
+    {
+      "role": "dark",
+      "ok": true,
+      "boundaryEdges": 0,
+      "nonManifoldEdges": 0,
+      "degenerate": 0,
+      "nonFinite": false
+    },
+    {
+      "role": "light",
+      "ok": true,
+      "boundaryEdges": 0,
+      "nonManifoldEdges": 0,
+      "degenerate": 0,
+      "nonFinite": false
+    },
+    {
+      "role": "neutral",
+      "ok": true,
+      "boundaryEdges": 0,
+      "nonManifoldEdges": 0,
+      "degenerate": 0,
+      "nonFinite": false
+    }
+  ],
+  "physicalTest": false,
+  "note": "Contrôles numériques uniquement. Vérifier le scan réel et l’ajustement des accessoires sur la pièce imprimée."
+}

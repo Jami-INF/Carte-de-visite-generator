@@ -1,0 +1,77 @@
+{
+  "version": 2,
+  "preset": "avis",
+  "projectName": "DEMO-AVIS",
+  "payloadKind": "url",
+  "fields": {
+    "url": "example.com/avis",
+    "ssid": "",
+    "password": "",
+    "type": "WPA",
+    "hidden": false,
+    "keepPassword": false,
+    "text": "",
+    "phone": "",
+    "message": "",
+    "email": "",
+    "subject": "",
+    "body": "",
+    "firstName": "",
+    "lastName": "",
+    "lat": 48.8566,
+    "lon": 2.3522
+  },
+  "ecc": "M",
+  "modelKind": "chevalet",
+  "mode": "grave",
+  "params": {
+    "module": 2.6,
+    "thickness": 2.8,
+    "relief": 0.8,
+    "engrave": 0.6,
+    "margin": 5,
+    "radius": 6,
+    "frame": 1.2,
+    "tab": 0,
+    "hole": 0,
+    "magnet": 0,
+    "tilt": 15,
+    "targetWidth": 100
+  },
+  "layerHeight": 0.2,
+  "firstLayerHeight": 0.2,
+  "colors": {
+    "light": "#F2F2F2",
+    "dark": "#1A1A1A"
+  },
+  "signed": true,
+  "zones": {
+    "top": {
+      "type": "text",
+      "text": "MON COMMERCE",
+      "font": "archivo-black",
+      "size": 7,
+      "spacing": 0,
+      "logo": null,
+      "logoWidth": 24,
+      "threshold": 0.55,
+      "invert": false,
+      "maskMode": "auto",
+      "thicken": 0
+    },
+    "bottom": {
+      "type": "text",
+      "text": "Votre avis compte",
+      "font": "archivo-black",
+      "size": 6,
+      "spacing": 0,
+      "logo": null,
+      "logoWidth": 24,
+      "threshold": 0.55,
+      "invert": false,
+      "maskMode": "auto",
+      "thicken": 0
+    }
+  },
+  "format": "jami-qr3d-project"
+}
