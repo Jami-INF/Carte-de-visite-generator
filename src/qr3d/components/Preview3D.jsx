@@ -50,12 +50,34 @@ export default function Preview3D({ parts, colors, size }) {
         const group = new THREE.Group();
         scene.add(group);
 
+        // Rayon de la sphère englobant la pièce, tenu à jour par l'effet
+        // qui construit la scène.
+        const cadrage = { rayon: 50 };
+
+        // Cadrage calculé, et non reculé « à vue » : une plaque allongée
+        // par une bande de texte doit entrer dans le champ aussi bien
+        // qu'un carré, quelle que soit la forme du volet.
+        const fit = () => {
+          const vFov = (camera.fov * Math.PI) / 180;
+          const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+          const distance = (cadrage.rayon / Math.sin(Math.min(vFov, hFov) / 2)) * 1.08;
+          // Trois quarts plongeant : assez haut pour lire le code, assez
+          // oblique pour que le relief se voie.
+          const direction = new THREE.Vector3(0.08, -0.62, 0.78).normalize();
+          camera.position.copy(direction.multiplyScalar(distance));
+          camera.up.set(0, 0, 1); // Z vers le haut, comme sur le plateau
+          camera.lookAt(0, 0, 0);
+          controls.target.set(0, 0, 0);
+          controls.update();
+        };
+
         const resize = () => {
           const w = host.clientWidth || 1;
           const h = host.clientHeight || 1;
           renderer.setSize(w, h, false);
           camera.aspect = w / h;
           camera.updateProjectionMatrix();
+          fit();
         };
         const observer = new ResizeObserver(resize);
         observer.observe(host);
@@ -76,6 +98,8 @@ export default function Preview3D({ parts, colors, size }) {
           renderer,
           controls,
           group,
+          cadrage,
+          fit,
           dispose: () => {
             cancelAnimationFrame(raf);
             observer.disconnect();
@@ -146,15 +170,9 @@ export default function Preview3D({ parts, colors, size }) {
     const center = bounds.getCenter(new THREE.Vector3());
     group.position.set(-center.x, -center.y, -center.z);
 
-    const radius = bounds.getSize(new THREE.Vector3()).length() || 50;
-    // Vue de trois quarts plongeante : assez haute pour lire le code,
-    // assez oblique pour que le relief se voie. Le recul tient compte de
-    // l'encombrement réel afin que la pièce entre toujours dans le cadre.
-    camera.position.set(radius * 0.1, -radius * 0.95, radius * 1.25);
-    camera.up.set(0, 0, 1); // Z vers le haut, comme sur le plateau
-    camera.lookAt(0, 0, 0);
-    controls.target.set(0, 0, 0);
-    controls.update();
+    const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+    engine.cadrage.rayon = sphere.radius || 50;
+    engine.fit();
   }, [parts, colors, state]);
 
   return (

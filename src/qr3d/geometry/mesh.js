@@ -26,6 +26,52 @@ export function signedArea(ring) {
 export const toCCW = (ring) => (signedArea(ring) < 0 ? [...ring].reverse() : ring);
 export const toCW = (ring) => (signedArea(ring) > 0 ? [...ring].reverse() : ring);
 
+/**
+ * Retire d'un anneau les points en double et les points alignés.
+ *
+ * Ce n'est pas une optimisation mais une condition de correction : trois
+ * points alignés donnent un triangle d'aire nulle, qu'on ne peut ni garder
+ * (un trancheur le refuse) ni jeter (ses trois arêtes ne seraient plus
+ * appariées, et le solide ne serait plus fermé). On les supprime donc en
+ * amont, une fois pour toutes, sur l'anneau qui servira à la fois au
+ * capot et à la paroi.
+ */
+export function cleanRing(ring, eps = EPS) {
+  let points = [];
+  for (const p of ring) {
+    const last = points[points.length - 1];
+    if (!last || Math.abs(last[0] - p[0]) > eps || Math.abs(last[1] - p[1]) > eps) {
+      points.push(p);
+    }
+  }
+  while (
+    points.length > 1 &&
+    Math.abs(points[0][0] - points[points.length - 1][0]) <= eps &&
+    Math.abs(points[0][1] - points[points.length - 1][1]) <= eps
+  ) {
+    points.pop();
+  }
+
+  // Quelques passes suffisent : chacune retire tous les alignements
+  // visibles, et en crée rarement de nouveaux.
+  for (let passe = 0; passe < 4; passe++) {
+    if (points.length <= 3) break;
+    const garde = [];
+    const n = points.length;
+    for (let i = 0; i < n; i++) {
+      const a = garde.length ? garde[garde.length - 1] : points[(i - 1 + n) % n];
+      const b = points[i];
+      const c = points[(i + 1) % n];
+      const aire = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+      if (Math.abs(aire) > eps) garde.push(b);
+    }
+    if (garde.length === points.length || garde.length < 3) break;
+    points = garde;
+  }
+
+  return points;
+}
+
 // Triangule un profil (contour + trous) dans le plan XY.
 // Renvoie des triplets de points 2D, tous orientés CCW : l'orientation ne
 // dépend donc pas du comportement interne d'earcut.
@@ -40,23 +86,51 @@ function triangulate(outline, holes = []) {
   }
 
   const idx = earcut(flat, holeIndices, 2);
-  const out = [];
+
+  // Deux précautions, liées entre elles.
+  //
+  // 1. earcut peut produire un triangle PLAT, en reliant trois sommets
+  //    alignés qui ne se suivent pas dans l'anneau — `cleanRing` ne peut
+  //    rien contre ce cas. Il faut malgré tout le garder : le jeter
+  //    laisserait trois arêtes non appariées, et le trancheur signalerait
+  //    un maillage à réparer. Un triangle d'aire nulle, lui, ne retire
+  //    aucune matière et ne change pas la découpe.
+  //
+  // 2. L'orientation ne peut donc pas être décidée triangle par triangle
+  //    au signe de l'aire : sur un triangle plat ce signe n'est que du
+  //    bruit de calcul, et un retournement casserait l'appariement des
+  //    arêtes. earcut conservant l'orientation de l'anneau d'entrée, on
+  //    tranche une fois pour tout le lot, à la majorité.
+  const triangles = [];
+  let positifs = 0;
+  let negatifs = 0;
+  let plats = 0;
+
   for (let i = 0; i < idx.length; i += 3) {
     const a = [flat[idx[i] * 2], flat[idx[i] * 2 + 1]];
     const b = [flat[idx[i + 1] * 2], flat[idx[i + 1] * 2 + 1]];
     const c = [flat[idx[i + 2] * 2], flat[idx[i + 2] * 2 + 1]];
-    const area =
-      (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
-    if (Math.abs(area) < EPS) continue; // triangle dégénéré : inutile
-    out.push(area > 0 ? [a, b, c] : [a, c, b]);
+    const area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+    if (Math.abs(area) < EPS) plats++;
+    else if (area > 0) positifs++;
+    else negatifs++;
+    triangles.push([a, b, c]);
   }
-  return out;
+
+  const aRetourner = negatifs > positifs;
+  return {
+    triangles: aRetourner ? triangles.map(([a, b, c]) => [a, c, b]) : triangles,
+    plats,
+  };
 }
 
 export class Mesh {
   constructor(name = 'piece') {
     this.name = name;
     this.v = []; // plat : 9 nombres par triangle
+    // Triangles d'aire nulle conservés pour garder le solide fermé
+    // (voir `triangulate`). Suivi pour pouvoir le signaler.
+    this.flatTriangles = 0;
   }
 
   get triangleCount() {
@@ -75,7 +149,9 @@ export class Mesh {
 
   // Capot horizontal à l'altitude z. `up` = normale vers +Z.
   cap(outline, holes, z, up) {
-    for (const [a, b, c] of triangulate(outline, holes)) {
+    const { triangles, plats } = triangulate(outline, holes);
+    this.flatTriangles += plats;
+    for (const [a, b, c] of triangles) {
       const pa = [a[0], a[1], z];
       const pb = [b[0], b[1], z];
       const pc = [c[0], c[1], z];
@@ -116,10 +192,17 @@ export class Mesh {
    * @param pocketsTop     poches ouvertes vers le haut : { profile, depth }
    */
   addSlab({ outline, z0, z1, through = [], pocketsBottom = [], pocketsTop = [] }) {
-    const out = toCCW(outline);
-    const thru = through.map(toCW);
-    const pb = pocketsBottom.map((p) => ({ ...p, ring: toCW(p.profile) }));
-    const pt = pocketsTop.map((p) => ({ ...p, ring: toCW(p.profile) }));
+    // Nettoyage AVANT tout le reste : capot et paroi doivent travailler
+    // exactement sur les mêmes points, sinon le solide n'est plus fermé.
+    const out = toCCW(cleanRing(outline));
+    const thru = through.map((r) => toCW(cleanRing(r))).filter((r) => r.length >= 3);
+    const pb = pocketsBottom
+      .map((p) => ({ ...p, ring: toCW(cleanRing(p.profile)) }))
+      .filter((p) => p.ring.length >= 3);
+    const pt = pocketsTop
+      .map((p) => ({ ...p, ring: toCW(cleanRing(p.profile)) }))
+      .filter((p) => p.ring.length >= 3);
+    if (out.length < 3) return this;
 
     // Capots : les trous traversants percent les deux faces, chaque poche
     // ne perce que la sienne.

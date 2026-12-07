@@ -11,8 +11,35 @@ export const LINE_WIDTH = 0.42; // largeur d'extrusion usuelle pour 0,4
 export const MODULE_MIN = 1.6; // 4 largeurs d'extrusion
 export const MODULE_SAFE = 2.0;
 
+// Largeur minimale d'un trait plein — fût de lettre, branche de logo.
+// Deux largeurs d'extrusion : en dessous, la buse ne pose plus deux
+// cordons côte à côte et le trait devient irrégulier ou disparaît.
+export const MIN_TRAIT = 0.8;
+export const TRAIT_SUR = 1.2;
+
 export const LAYER_HEIGHTS = [0.08, 0.12, 0.16, 0.2, 0.28];
 export const DEFAULT_LAYER = 0.2;
+
+// Zones de décoration, au-dessus et au-dessous du code.
+export const ZONE_TYPES = {
+  none: { label: 'Rien' },
+  text: { label: 'Texte' },
+  logo: { label: 'Logo' },
+};
+
+export const DEFAULT_ZONE = {
+  type: 'none',
+  text: '',
+  font: 'inter-bold',
+  size: 7,
+  spacing: 0,
+  logo: null, // { name, dataUrl } conservé hors du maillage
+  logoWidth: 24,
+  threshold: 0.55,
+  invert: false,
+  maskMode: 'auto',
+  thicken: 0,
+};
 
 export function moduleStatus(moduleSize) {
   if (!Number.isFinite(moduleSize) || moduleSize <= 0) {

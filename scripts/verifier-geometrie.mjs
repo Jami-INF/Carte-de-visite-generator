@@ -17,7 +17,17 @@ import { buildModel } from '../src/qr3d/geometry/models.js';
 import { Mesh } from '../src/qr3d/geometry/mesh.js';
 import { meshToStl } from '../src/qr3d/export/stl.js';
 import { buildBundle } from '../src/qr3d/export/bundle.js';
-import { MODELS, MODES, DEFAULT_COLORS } from '../src/qr3d/geometry/params.js';
+import { MODELS, MODES, DEFAULT_COLORS, MIN_TRAIT } from '../src/qr3d/geometry/params.js';
+import { solidsBounds, signedArea } from '../src/qr3d/geometry/contours.js';
+import { thinReport } from '../src/qr3d/geometry/features.js';
+import {
+  loadFont,
+  textToSolids,
+  stemRatio,
+  minReadableSize,
+  FONTS,
+} from '../src/qr3d/text/outline.js';
+import { bitmapToSolids, fillDiagonalPinches } from '../src/qr3d/image/trace.js';
 
 const decodeQr = jsQRmod.default ?? jsQRmod;
 
@@ -284,6 +294,151 @@ for (const mode of ['relief', 'grave']) {
   const result = decodeQr(rgba, w, h);
   ok(`${mode} : le maillage se décode`, result?.data === payload,
     result ? `lu « ${result.data} »` : 'illisible');
+}
+
+// --- A9 : texte -----------------------------------------------------------
+console.log('\nA9 — contours de texte');
+{
+  const police = await loadFont('inter-bold');
+  ok('police embarquée lisible', !!police.unitsPerEm, `unitsPerEm ${police.unitsPerEm}`);
+
+  // « oO » : deux lettres, chacune avec une contreforme. C'est le test de
+  // l'imbrication — un trou mal rattaché donnerait des lettres pleines.
+  const oo = textToSolids(police, 'oO', { sizeMm: 10 });
+  const trous = oo.reduce((n, s) => n + s.holes.length, 0);
+  ok('« oO » → 2 solides, 2 contreformes', oo.length === 2 && trous === 2,
+    `${oo.length} solides, ${trous} trous`);
+
+  const texte = textToSolids(police, 'Wifi invités', { sizeMm: 8 });
+  ok('texte accentué composé', texte.length > 0, `${texte.length} solides`);
+
+  const mesh = new Mesh();
+  for (const s of texte) mesh.addSlab({ outline: s.outline, through: s.holes, z0: 0, z1: 0.8 });
+  ok('texte extrudé fermé', mesh.checkClosed().ok, `${mesh.triangleCount} triangles`);
+  ok('texte extrudé de volume positif', mesh.volume() > 0, `${mesh.volume().toFixed(1)} mm³`);
+
+  const b = solidsBounds(texte);
+  ok('hauteur cohérente avec le corps demandé', b.h > 5 && b.h < 9,
+    `${b.w.toFixed(1)} × ${b.h.toFixed(1)} mm`);
+
+  for (const f of FONTS) {
+    const p = await loadFont(f.id);
+    const ratio = stemRatio(p);
+    console.log(`  → ${f.label.padEnd(26)} fût ${(ratio * 100).toFixed(1)} % du cadratin, ` +
+      `taille mini ${minReadableSize(p, MIN_TRAIT).toFixed(1)} mm`);
+  }
+}
+
+// --- A10 : détection des traits trop fins ---------------------------------
+console.log('\nA10 — contrôle de finesse');
+{
+  const police = await loadFont('inter-regular');
+  const petit = thinReport(textToSolids(police, 'Boutique', { sizeMm: 2.5 }), MIN_TRAIT);
+  const grand = thinReport(textToSolids(police, 'Boutique', { sizeMm: 14 }), MIN_TRAIT);
+  ok('texte de 2,5 mm signalé comme trop fin', petit && !petit.ok,
+    `${Math.round((petit?.lostFraction ?? 0) * 100)} % de surface perdue`);
+  ok('texte de 14 mm accepté', grand && grand.ok,
+    `${Math.round((grand?.lostFraction ?? 0) * 100)} % de surface perdue`);
+}
+
+// --- A11 : traçage d'image ------------------------------------------------
+console.log('\nA11 — traçage de logo');
+{
+  // Anneau de synthèse : un plein avec un trou, aux dimensions connues.
+  const w = 200, h = 200, pxPerMm = 10;
+  const grid = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const d = Math.hypot(x - 100, y - 100);
+      if (d <= 80 && d >= 40) grid[y * w + x] = 1;
+    }
+  }
+
+  const trace = bitmapToSolids({ grid, w, h, pxPerMm });
+  ok('anneau → 1 solide avec 1 trou',
+    trace.solids.length === 1 && trace.solids[0].holes.length === 1,
+    `${trace.solids.length} solide(s)`);
+
+  const aire = Math.abs(signedArea(trace.solids[0].outline)) -
+    Math.abs(signedArea(trace.solids[0].holes[0]));
+  const attendue = Math.PI * (8 ** 2 - 4 ** 2); // en mm²
+  ok('aire à 2 % de la couronne théorique',
+    Math.abs(aire - attendue) / attendue < 0.02,
+    `${aire.toFixed(1)} mm² pour ${attendue.toFixed(1)} attendus`);
+
+  const mesh = new Mesh();
+  for (const s of trace.solids) mesh.addSlab({ outline: s.outline, through: s.holes, z0: 0, z1: 0.6 });
+  ok('logo extrudé fermé', mesh.checkClosed().ok, `${mesh.triangleCount} triangles`);
+
+  // Deux pixels en diagonale : le pincement doit être comblé, sinon la
+  // géométrie se touche par un point.
+  const pince = new Uint8Array(9);
+  pince[0] = 1; pince[4] = 1;
+  const comble = fillDiagonalPinches(pince, 3, 3);
+  ok('pincement diagonal comblé', comble.reduce((a, b) => a + b, 0) === 3);
+}
+
+// --- A12 : modèle décoré --------------------------------------------------
+console.log('\nA12 — plaque avec texte, décodage compris');
+{
+  const police = await loadFont('archivo-black');
+  const payload = 'https://exemple.fr/menu';
+  const matrix = buildMatrix(payload, 'M');
+  const decorations = {
+    bottom: {
+      kind: 'text',
+      label: 'Le texte',
+      solids: textToSolids(police, 'SCANNEZ-MOI', { sizeMm: 6 }),
+    },
+  };
+
+  for (const mode of ['grave', 'relief']) {
+    const model = buildModel({
+      kind: 'plaque',
+      mode,
+      matrix,
+      params: MODELS.plaque.defaults,
+      decorations,
+      layerHeight: 0.2,
+    });
+
+    const ferme = model.parts.every((p) => p.mesh.checkClosed().ok);
+    ok(`${mode} : décoré et fermé`, ferme,
+      `plaque ${model.info.plateH.toFixed(1)} mm de haut, ${model.info.triangles} triangles`);
+    ok(`${mode} : la bande agrandit la plaque`,
+      model.info.plateH > model.info.plateW,
+      `${model.info.plateW.toFixed(1)} × ${model.info.plateH.toFixed(1)} mm`);
+    ok(`${mode} : un seul changement de filament`,
+      typeof model.info.changeZ === 'number' && model.info.changeLayer > 1,
+      `couche ${model.info.changeLayer}`);
+
+    // Le texte ne doit pas empêcher la lecture du code.
+    const { info } = model;
+    const bounds = { x0: 0, y0: 0, x1: info.plateW, y1: info.plateH };
+    const pxPerMm = 6;
+    let dark;
+    if (mode === 'relief') {
+      dark = rasterTopFaces(model.parts.find((p) => p.role === 'dark').mesh,
+        info.totalHeight, bounds, pxPerMm);
+    } else {
+      const lit = rasterTopFaces(model.parts.find((p) => p.role === 'light').mesh,
+        info.totalHeight, bounds, pxPerMm);
+      dark = { hit: lit.hit.map((x) => (x ? 0 : 1)), w: lit.w, h: lit.h };
+    }
+    const { w, h } = dark;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    for (let py = 0; py < h; py++) {
+      for (let px = 0; px < w; px++) {
+        const o = (py * w + px) * 4;
+        const v = dark.hit[(h - 1 - py) * w + px] ? 0 : 255;
+        rgba[o] = rgba[o + 1] = rgba[o + 2] = v;
+        rgba[o + 3] = 255;
+      }
+    }
+    const lu = decodeQr(rgba, w, h);
+    ok(`${mode} : le code reste décodable avec le texte`, lu?.data === payload,
+      lu ? `lu « ${lu.data} »` : 'illisible');
+  }
 }
 
 // --- bilan ----------------------------------------------------------------

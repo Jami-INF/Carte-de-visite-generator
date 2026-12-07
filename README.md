@@ -80,6 +80,43 @@ seule pause.
 L'outil calcule la **hauteur exacte et le numéro de couche** du changement, et
 les met dans la fiche d'impression livrée avec les fichiers.
 
+### Texte et logo
+
+Deux bandes facultatives, au-dessus et au-dessous du code, reçoivent du
+texte ou un logo.
+
+L'un comme l'autre sont posés **dans la même couche de couleur que les
+modules du QR, à la même altitude**. Le texte et le logo ne coûtent donc
+aucun changement de filament supplémentaire : il n'y en a toujours qu'un
+seul sur toute la pièce.
+
+- **Texte** — quatre polices embarquées, taille et interlettrage réglables.
+  Les polices sont converties en contours vectoriels, pas en image : le
+  tracé est exact à n'importe quelle échelle.
+- **Logo** — PNG, JPEG, WebP ou SVG. L'image est ramenée à deux niveaux
+  (une buse ne fait pas de demi-teinte), vectorisée, puis simplifiée.
+  Seuil, inversion et **épaississement des traits** sont réglables.
+
+#### Le contrôle qui compte
+
+À buse 0,4 mm, un trait plein de moins de **0,8 mm** — deux largeurs
+d'extrusion — ne sort pas. L'outil rastérise le texte ou le logo et lui
+applique une **ouverture morphologique** : tout ce qui disparaît était
+trop fin. La proportion de surface perdue est affichée en avertissement,
+avec ce qu'il faut faire (agrandir, changer de graisse, épaissir).
+
+Ce contrôle mesure le dessin réel, pas une approximation : c'est pour ça
+qu'il fonctionne aussi bien sur un logo importé que sur du texte.
+
+Taille de corps minimale par police, mesurée sur le fût du « I » :
+
+| Police | Fût | Taille minimale |
+| --- | --- | --- |
+| Archivo Black | 22,1 % du cadratin | 3,6 mm |
+| Inter Gras | 14,9 % | 5,4 mm |
+| Roboto Condensed Gras | 14,2 % | 5,6 mm |
+| Inter | 9,3 % | 8,6 mm |
+
 ### Exports
 
 - **3MF bicolore** — un fichier, deux objets, deux matériaux déjà affectés.
@@ -117,6 +154,13 @@ npm run build   # build de production (dist/)
 npm test        # recette de la géométrie
 ```
 
+Les polices embarquées sont générées une fois pour toutes et committées —
+le build n'a besoin ni de Python ni de fontTools :
+
+```bash
+python3 scripts/preparer-polices.py
+```
+
 `npm test` vérifie la fermeture des maillages, l'exactitude de la
 décomposition, les volumes, la structure du 3MF — et **décode un QR code
 rastérisé depuis le maillage réellement produit**, ce qui est le seul moyen de
@@ -132,10 +176,13 @@ src/
 ├── pdf/                cartes de visite : document et templates react-pdf
 ├── components/         cartes de visite : formulaire et aperçu
 └── qr3d/
-    ├── geometry/       profils, extrusions, décomposition, modèles
+    ├── geometry/       profils, extrusions, décomposition, modèles,
+    │                   contrôle de finesse
+    ├── text/           polices embarquées, contours de glyphes
+    ├── image/          seuillage et vectorisation des logos
     ├── export/         STL, 3MF, lot ZIP, fiche d'impression
-    └── components/     formulaire, aperçus 3D et 2D, sorties
-scripts/                recette automatisée
+    └── components/     formulaire, zones, aperçus 3D et 2D, sorties
+scripts/                recette automatisée, préparation des polices
 docs/                   cahier des charges
 ```
 
@@ -153,5 +200,14 @@ réparation côté trancheur.
 ## Droits
 
 La géométrie est générée par notre propre code : les fichiers produits ne
-dépendent d'aucun modèle tiers. « QR Code » est une marque déposée de Denso
-Wave ; la norme ISO/IEC 18004 est libre d'implémentation.
+dépendent d'aucun modèle tiers.
+
+Les polices embarquées sont sous **SIL Open Font License 1.1** (Inter,
+Archivo Black) ou **Apache 2.0** (Roboto Condensed). Ces licences
+autorisent l'incorporation dans un logiciel, et un objet imprimé portant
+des lettres n'est pas une œuvre dérivée de la police : rien n'empêche donc
+de vendre ce qui sort de l'outil. Un logo importé, lui, reste sous les
+droits de celui qui le détient — l'outil n'en dit rien.
+
+« QR Code » est une marque déposée de Denso Wave ; la norme ISO/IEC 18004
+est libre d'implémentation.

@@ -1,0 +1,278 @@
+import { useRef, useState } from 'react';
+import { FONTS } from '../text/fonts/index.js';
+import { ZONE_TYPES, MIN_TRAIT } from '../geometry/params.js';
+import { MODES_MASQUE } from '../image/trace.js';
+import { fileToDataUrl } from '../lib/decorations.js';
+
+// Zones de décoration : une bande au-dessus du code, une au-dessous.
+// Chacune reçoit du texte ou un logo.
+//
+// Le texte et le logo sont posés dans la même couche de couleur que les
+// modules du QR : ils ne coûtent aucun changement de filament de plus.
+
+function Curseur({ label, value, onChange, min, max, step, format }) {
+  return (
+    <label className="col-span-2">
+      <span className="mb-1 flex items-baseline justify-between text-xs font-medium text-slate-600">
+        {label}
+        <span className="font-normal tabular-nums text-slate-400">
+          {format ? format(value) : value}
+        </span>
+      </span>
+      <input
+        type="range"
+        value={value}
+        min={min}
+        max={max}
+        step={step}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full accent-sky-600"
+      />
+    </label>
+  );
+}
+
+function ChoixLogo({ zone, place, setZone }) {
+  const inputRef = useRef(null);
+  const [erreur, setErreur] = useState(null);
+
+  const choisir = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setErreur(null);
+      const dataUrl = await fileToDataUrl(file);
+      setZone(place, 'logo', { name: file.name, dataUrl });
+    } catch {
+      setErreur('Impossible de lire cette image.');
+    } finally {
+      e.target.value = ''; // permet de re-choisir le même fichier
+    }
+  };
+
+  return (
+    <>
+      <div className="col-span-2">
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+          onChange={choisir}
+          className="hidden"
+        />
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="rounded-lg border border-dashed border-slate-400 bg-white px-3 py-2 text-xs text-slate-600 transition hover:border-sky-500 hover:text-sky-700"
+          >
+            {zone.logo ? 'Changer l’image…' : 'Importer une image…'}
+          </button>
+          {zone.logo && (
+            <>
+              <img
+                src={zone.logo.dataUrl}
+                alt=""
+                className="h-9 w-9 rounded border border-slate-200 bg-white object-contain p-0.5"
+              />
+              <button
+                type="button"
+                onClick={() => setZone(place, 'logo', null)}
+                className="text-xs text-slate-400 underline hover:text-red-600"
+              >
+                retirer
+              </button>
+            </>
+          )}
+        </div>
+        {erreur && <p className="mt-1 text-xs text-red-600">{erreur}</p>}
+        <p className="mt-1 text-xs text-slate-400">
+          PNG, JPEG, WebP ou SVG. L'image est ramenée à deux niveaux : une
+          buse ne fait pas de demi-teinte.
+        </p>
+      </div>
+
+      {zone.logo && (
+        <>
+          <Curseur
+            label="Largeur"
+            value={zone.logoWidth}
+            onChange={(v) => setZone(place, 'logoWidth', v)}
+            min={8}
+            max={80}
+            step={1}
+            format={(v) => `${v} mm`}
+          />
+          <Curseur
+            label="Seuil"
+            value={zone.threshold}
+            onChange={(v) => setZone(place, 'threshold', v)}
+            min={0.05}
+            max={0.95}
+            step={0.01}
+            format={(v) => Math.round(v * 100) + ' %'}
+          />
+          <Curseur
+            label="Épaissir les traits"
+            value={zone.thicken}
+            onChange={(v) => setZone(place, 'thicken', v)}
+            min={0}
+            max={2}
+            step={0.1}
+            format={(v) => (v ? `+${v.toFixed(1)} mm` : 'non')}
+          />
+          <label className="col-span-1 flex items-center gap-2 text-xs text-slate-600">
+            <input
+              type="checkbox"
+              checked={!!zone.invert}
+              onChange={(e) => setZone(place, 'invert', e.target.checked)}
+              className="rounded border-slate-300"
+            />
+            Inverser
+          </label>
+          <label className="col-span-1">
+            <span className="mb-1 block text-xs font-medium text-slate-600">Masque</span>
+            <select
+              value={zone.maskMode}
+              onChange={(e) => setZone(place, 'maskMode', e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900"
+            >
+              {Object.entries(MODES_MASQUE).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+    </>
+  );
+}
+
+function Zone({ place, titre, zone, setZone, info }) {
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          {titre}
+        </h2>
+        {info && (
+          <span className="text-xs text-slate-400">
+            {info.width.toFixed(1).replace('.', ',')} ×{' '}
+            {info.height.toFixed(1).replace('.', ',')} mm
+          </span>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div className="col-span-2 flex flex-wrap gap-1.5">
+          {Object.entries(ZONE_TYPES).map(([key, opt]) => {
+            const actif = key === zone.type;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setZone(place, 'type', key)}
+                aria-pressed={actif}
+                className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                  actif
+                    ? 'border-sky-500 bg-sky-50 text-sky-800'
+                    : 'border-slate-300 bg-white text-slate-600 hover:border-slate-400'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {zone.type === 'text' && (
+          <>
+            <label className="col-span-2">
+              <span className="mb-1 block text-xs font-medium text-slate-600">Texte</span>
+              <input
+                type="text"
+                value={zone.text}
+                onChange={(e) => setZone(place, 'text', e.target.value)}
+                placeholder="Wifi invités"
+                maxLength={60}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
+              />
+            </label>
+
+            <label className="col-span-2">
+              <span className="mb-1 block text-xs font-medium text-slate-600">Police</span>
+              <select
+                value={zone.font}
+                onChange={(e) => setZone(place, 'font', e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              >
+                {FONTS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs text-slate-400">
+                {FONTS.find((f) => f.id === zone.font)?.note}
+              </span>
+            </label>
+
+            <Curseur
+              label="Taille"
+              value={zone.size}
+              onChange={(v) => setZone(place, 'size', v)}
+              min={3}
+              max={24}
+              step={0.5}
+              format={(v) => `${String(v).replace('.', ',')} mm`}
+            />
+            <Curseur
+              label="Interlettrage"
+              value={zone.spacing}
+              onChange={(v) => setZone(place, 'spacing', v)}
+              min={-0.5}
+              max={3}
+              step={0.1}
+              format={(v) => `${v.toFixed(1).replace('.', ',')} mm`}
+            />
+
+            {info?.thin != null && info.thin > 0.12 && (
+              <p className="col-span-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
+                Les fûts descendent sous {String(MIN_TRAIT).replace('.', ',')} mm.
+                Agrandissez le texte ou prenez une graisse plus forte.
+              </p>
+            )}
+          </>
+        )}
+
+        {zone.type === 'logo' && (
+          <ChoixLogo zone={zone} place={place} setZone={setZone} />
+        )}
+      </div>
+    </section>
+  );
+}
+
+export default function ZonesSection({ zones, setZone, decorInfo = [] }) {
+  const info = (place) => decorInfo.find((d) => d.place === place);
+  return (
+    <>
+      <Zone
+        place="top"
+        titre="Zone au-dessus du code"
+        zone={zones.top}
+        setZone={setZone}
+        info={info('top')}
+      />
+      <Zone
+        place="bottom"
+        titre="Zone au-dessous du code"
+        zone={zones.bottom}
+        setZone={setZone}
+        info={info('bottom')}
+      />
+    </>
+  );
+}

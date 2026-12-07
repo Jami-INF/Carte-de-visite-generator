@@ -12,7 +12,8 @@ Les lots 0 à 3 sont implémentés et vérifiés par `npm test` (49 contrôles).
 | 1 — MVP relief, STL, aperçus, garde-fous | fait |
 | 2 — mode gravé, 3MF bicolore | fait |
 | 3 — wifi et autres contenus, porte-clés, aimant, chevalet | fait |
-| 4 — texte au dos, presets, version anglaise | à faire |
+| 4 — texte et logo (zones haute et basse) | fait |
+| 5 — texte au dos, presets, version anglaise | à faire |
 
 Écarts assumés par rapport au texte ci-dessous :
 
@@ -22,6 +23,20 @@ Les lots 0 à 3 sont implémentés et vérifiés par `npm test` (49 contrôles).
   plaque imprimée à plat sort bien mieux, et le socle se glisse dessous.
 - Le gain de la décomposition en rectangles est de ~60 %, pas d'un ordre de
   grandeur : chiffres mesurés au § 7.3.
+
+Ajouts non prévus au CDC initial, décidés en cours de route :
+
+- **Texte et logo** occupent deux bandes facultatives, et sont posés dans
+  la couche de couleur du QR, à la même altitude. Conséquence voulue : ils
+  ne coûtent aucun changement de filament supplémentaire.
+- **Contrôle de finesse par ouverture morphologique** (§ 14) : le même
+  contrôle sert au texte et au logo, parce que la question posée est la
+  même. Il remplace l'estimation par fût de lettre, qui ne disait rien
+  d'un logo importé.
+- **Triangles d'aire nulle conservés** dans les capots. Les jeter
+  laisserait des arêtes non appariées, donc un maillage que le trancheur
+  propose de réparer ; un triangle plat, lui, ne retire aucune matière.
+  C'est le moindre des deux défauts, et il est mesuré.
 
 ---
 
