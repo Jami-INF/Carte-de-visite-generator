@@ -86,8 +86,12 @@ await check('3MF : chaque pi\u00e8ce porte son extrudeur, en 1-based', async () 
   // 0 n'est pas un extrudeur : l'index de Bambu commence a 1, contrairement
   // au pindex de la norme 3MF.
   assert.equal(/key="extruder" value="0"/.test(xml), false);
-  // Toute partie du paquet doit avoir un type de contenu declare.
-  assert.ok(strFromU8(zip['[Content_Types].xml']).includes('Extension="config"'));
+  // Les couleurs doivent voyager avec le fichier : sans elles, Bambu ouvre
+  // les deux filaments a la teinte par defaut et la plaque sort unie.
+  const reglages = JSON.parse(strFromU8(zip['Metadata/project_settings.config']));
+  assert.deepEqual(reglages.filament_colour, [DEFAULT_COLORS.light.toUpperCase(), DEFAULT_COLORS.dark.toUpperCase()]);
+  assert.equal(reglages.filament_colour.length, reglages.filament_type.length);
+  assert.equal(reglages.printer_settings_id, 'Bambu Lab A1 0.4 nozzle');
 });
 await check('texte long → plusieurs lignes, aucune plus large que la plaque', async () => {
   const largeur = 70;

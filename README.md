@@ -118,11 +118,17 @@ raison `Metadata/model_settings.config`, que le trancheur lit réellement :
 **filament 1 = fond clair, filament 2 = modules du QR et texte** (index
 1-based, là où le `pindex` de la norme est 0-based).
 
-Ce qui n’est volontairement **pas** écrit : `Metadata/project_settings.config`.
-Il porterait les teintes exactes, mais c’est un réglage de projet complet
-qui écraserait la configuration imprimante de celui qui ouvre le fichier.
-Les couleurs viennent donc des bobines chargées, et la notice dit
-lesquelles. Le projet doit avoir deux filaments configurés.
+Les teintes voyagent dans `Metadata/project_settings.config`. Sans lui, les
+deux filaments arrivent à la couleur par défaut du profil et la plaque
+s’ouvre **uniformément grise**, même quand les extrudeurs sont bien
+affectés. Ce fichier est volontairement **partiel** : il ne nomme que les
+filaments et l’identité machine, tout le reste reste au profil de celui qui
+ouvre. En contrepartie il fixe le profil sur **A1 buse 0,4**, qui est la
+machine de ce projet.
+
+Les noms de clés et le format des valeurs sont relevés sur un projet
+réellement exporté par Bambu Studio pour une A1, pas devinés à partir de
+documentation tierce.
 
 Reste vrai : c’est un fichier géométrique, pas un projet machine. Les
 réglages se vérifient dans le trancheur, et aucun G-code ni contrôle

@@ -11,18 +11,21 @@ import { zipSync, strToU8 } from 'fflate';
 // lit réellement pour l'affectation des extrudeurs. L'index y est
 // 1-BASED, contrairement au `pindex` de la norme qui est 0-based.
 //
-// Ce qu'on n'écrit PAS, volontairement : `Metadata/project_settings.config`.
-// Il porterait les couleurs de filament, mais c'est un réglage de projet
-// complet qui écrase la configuration imprimante de celui qui ouvre le
-// fichier. Pour un fichier destiné à un client, le coût est trop grand :
-// les couleurs viennent donc de ses propres bobines, et la notice lui dit
-// lesquelles charger.
+// On écrit aussi `Metadata/project_settings.config`, qui porte les
+// couleurs : sans lui, les deux filaments arrivent à la teinte par défaut
+// du profil et la plaque s'ouvre uniformément grise, même quand les
+// extrudeurs sont bien affectés.
+//
+// Les clés et leurs valeurs sont relevées sur un vrai projet exporté par
+// Bambu Studio pour une A1 à buse 0,4 — pas devinées. Le fichier est
+// volontairement PARTIEL : tout ce qu'il ne nomme pas reste au profil de
+// celui qui ouvre. En contrepartie, il fixe bien le profil imprimante sur
+// l'A1 0,4, qui est la machine de ce projet.
 
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>
-  <Default Extension="config" ContentType="text/xml"/>
 </Types>
 `;
 
@@ -144,6 +147,7 @@ export function partsTo3mf(parts, colors) {
       '_rels/.rels': strToU8(RELS),
       '3D/3dmodel.model': strToU8(model),
       'Metadata/model_settings.config': strToU8(modelSettingsXml({ idAssemblage, assemblees, annexes })),
+      'Metadata/project_settings.config': strToU8(projectSettingsJson(palette)),
     },
     { level: 6 },
   );
@@ -190,4 +194,34 @@ function modelSettingsXml({ idAssemblage, assemblees, annexes }) {
   }
 
   return `<?xml version="1.0" encoding="UTF-8"?>\n<config>${bloc.join('')}</config>\n`;
+}
+
+/**
+ * Réglages de projet, réduits à ce qui détermine les filaments.
+ *
+ * Les noms de clés et le format des valeurs viennent d'un projet réellement
+ * exporté par Bambu Studio pour une A1 à buse 0,4 ; les tableaux ont une
+ * entrée par filament, dans l'ordre des extrudeurs (donc index 0 = filament
+ * 1 de `model_settings.config`).
+ */
+function projectSettingsJson(palette) {
+  const pour_chaque = (valeur) => palette.map(() => valeur);
+  return JSON.stringify(
+    {
+      from: 'project',
+      // Une entrée par filament : c'est ce tableau qui donne leur nombre.
+      filament_colour: palette.map((p) => p.color.toUpperCase()),
+      filament_multi_colour: palette.map((p) => p.color.toUpperCase()),
+      filament_type: pour_chaque('PLA'),
+      filament_ids: pour_chaque('GFA00'),
+      filament_settings_id: pour_chaque('Bambu PLA Basic @BBL A1'),
+      nozzle_diameter: ['0.4'],
+      printer_model: 'Bambu Lab A1',
+      printer_variant: '0.4',
+      printer_settings_id: 'Bambu Lab A1 0.4 nozzle',
+      print_settings_id: '0.20mm Standard @BBL A1',
+    },
+    null,
+    2,
+  );
 }
