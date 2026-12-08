@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-export default function Preview3D({ parts, colors, size, info }) {
+export default function Preview3D({ parts, colors, size, info, attente = null }) {
   const hostRef = useRef(null);
   const engineRef = useRef(null);
   const [state, setState] = useState('chargement');
@@ -172,6 +172,13 @@ export default function Preview3D({ parts, colors, size, info }) {
     <div className="relative h-full w-full overflow-hidden bg-[#eeede7]">
       <div ref={hostRef} className="h-full w-full" />
       {state !== 'pret' && <div className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-slate-500">{state === 'erreur' ? 'Aperçu 3D indisponible. Le QR plat et les fichiers restent accessibles.' : 'Chargement de l’aperçu 3D…'}</div>}
+      {/* Rien à montrer n'est pas la même chose qu'un aperçu cassé : sans ce
+          message, la zone reste désespérément grise et on croit à une panne. */}
+      {state === 'pret' && !parts?.length && (
+        <div className="absolute inset-0 flex items-center justify-center px-8 text-center text-sm leading-relaxed text-slate-500">
+          {attente ?? 'Renseignez le contenu à encoder pour voir le modèle.'}
+        </div>
+      )}
       {state === 'pret' && size && <p className="pointer-events-none absolute left-3 top-3 rounded-lg bg-white/90 px-2 py-1 text-[11px] font-medium text-slate-600">{size}</p>}
       {state === 'pret' && parts?.length > 0 && <div className="absolute bottom-3 left-3 right-3 flex flex-wrap justify-center gap-1.5" role="group" aria-label="Vues du modèle">
         {[['presentation', info?.assembly ? 'Assemblé' : 'Perspective'], ['plateau', 'Sur le plateau'], ['face', 'Face'], ['dos', 'Dos']].map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)} className={`rounded-lg border px-3 py-1.5 text-xs font-medium shadow-sm transition ${view === key ? 'border-teal-700 bg-teal-800 text-white' : 'border-stone-200 bg-white/95 text-slate-600 hover:bg-white'}`}>{label}</button>)}

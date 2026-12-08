@@ -109,9 +109,34 @@ Le ZIP contient :
 - le **socle séparé** lorsque nécessaire ;
 - une notice d’impression, un aperçu SVG de la face et un contrôle JSON.
 
-Le 3MF est un fichier géométrique standard, pas un projet machine Bambu :
-l’affectation des bobines et les réglages doivent être vérifiés dans le
-trancheur. Aucun G-code ni contrôle d’imprimante n’est fourni par le site.
+#### Ce que Bambu Studio lit vraiment
+
+Bambu Studio **ignore les `<basematerials>` de la norme 3MF**. Un 3MF
+générique s’ouvre donc avec toutes les pièces sur le filament 1, et les
+deux couleurs se confondent. Le fichier produit ici ajoute pour cette
+raison `Metadata/model_settings.config`, que le trancheur lit réellement :
+**filament 1 = fond clair, filament 2 = modules du QR et texte** (index
+1-based, là où le `pindex` de la norme est 0-based).
+
+Ce qui n’est volontairement **pas** écrit : `Metadata/project_settings.config`.
+Il porterait les teintes exactes, mais c’est un réglage de projet complet
+qui écraserait la configuration imprimante de celui qui ouvre le fichier.
+Les couleurs viennent donc des bobines chargées, et la notice dit
+lesquelles. Le projet doit avoir deux filaments configurés.
+
+Reste vrai : c’est un fichier géométrique, pas un projet machine. Les
+réglages se vérifient dans le trancheur, et aucun G-code ni contrôle
+d’imprimante n’est fourni par le site.
+
+#### Pas de bouton « Ouvrir dans Bambu Studio »
+
+Le lien `bambustudioopen://` de MakerWorld ne peut pas servir ici, pour
+deux raisons indépendantes. Bambu Studio filtre ces liens par domaine
+(contrôle dans `GUI_App.cpp`, limité à makerworld.com et aux hôtes Bambu),
+et surtout le schéma suppose un fichier téléchargeable depuis une adresse
+publique — alors que cette page a une CSP `connect-src 'none'` et fabrique
+tout dans le navigateur, sans jamais rien envoyer. Le 3MF s’ouvre par
+double-clic, ce qui revient au même sans exposer les fichiers.
 
 [Quatre exemples complets](exemples/qr3d/README.md) sont livrés avec leurs
 projets, rendus et dossiers de fabrication. Les images sont des rendus ou

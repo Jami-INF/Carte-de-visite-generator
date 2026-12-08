@@ -63,6 +63,32 @@ await check('texte trop fin → export bloqué', async () => {
   const model = await make({ decorations: { top } });
   assert.equal(model.status.level, 'block');
 });
+await check('3MF : chaque pi\u00e8ce porte son extrudeur, en 1-based', async () => {
+  const model = await make({});
+  const zip = unzipSync(partsTo3mf(model.parts, DEFAULT_COLORS));
+  const conf = zip['Metadata/model_settings.config'];
+  assert.ok(conf, 'Metadata/model_settings.config absent : Bambu Studio ignore les basematerials et tout tomberait sur le filament 1');
+  const xml = strFromU8(conf);
+
+  // Chaque objet du modele doit se retrouver dans la configuration, avec
+  // l'extrudeur qui correspond a sa couleur.
+  const modele = strFromU8(zip['3D/3dmodel.model']);
+  for (const part of model.parts) {
+    if (!part.mesh || part.mesh.isEmpty) continue;
+    const objet = modele.match(new RegExp(`<object id="(\\d+)"[^>]*name="${part.mesh.name}"`));
+    assert.ok(objet, `objet ${part.mesh.name} absent du modele`);
+    const bloc = xml.match(new RegExp(`id="${objet[1]}"[^>]*>(?:<metadata[^>]*/>)*`));
+    assert.ok(bloc, `${part.mesh.name} absent de model_settings.config`);
+    const attendu = part.role === 'dark' ? '2' : '1';
+    assert.ok(bloc[0].includes(`key="extruder" value="${attendu}"`), `${part.mesh.name} (${part.role}) devrait etre sur l extrudeur ${attendu} : ${bloc[0]}`);
+  }
+
+  // 0 n'est pas un extrudeur : l'index de Bambu commence a 1, contrairement
+  // au pindex de la norme 3MF.
+  assert.equal(/key="extruder" value="0"/.test(xml), false);
+  // Toute partie du paquet doit avoir un type de contenu declare.
+  assert.ok(strFromU8(zip['[Content_Types].xml']).includes('Extension="config"'));
+});
 await check('texte long → plusieurs lignes, aucune plus large que la plaque', async () => {
   const largeur = 70;
   const police = await loadFont('archivo-black');

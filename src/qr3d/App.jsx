@@ -157,7 +157,7 @@ export default function App() {
                 <span className="text-[11px] text-slate-400">Rendu du modèle • les couleurs dépendent du filament</span>
               </div>
               <div className="h-[320px] sm:h-[440px]">
-                <Preview3D parts={model?.parts} colors={debounced.colors} size={sizeLabel} info={model?.info} />
+                <Preview3D parts={model?.parts} colors={debounced.colors} size={sizeLabel} info={model?.info} attente={model ? null : (pending ? 'Calcul du modèle…' : problem)} />
               </div>
               <div className="flex flex-col items-center gap-4 border-t border-stone-100 px-5 py-4 sm:flex-row sm:items-start">
                 <Preview2D matrix={matrix} colors={debounced.colors} size={150} />

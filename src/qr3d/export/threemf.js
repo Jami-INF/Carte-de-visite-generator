@@ -2,15 +2,27 @@ import { zipSync, strToU8 } from 'fflate';
 
 // Écriture de 3MF : une archive ZIP contenant un modèle XML.
 //
-// On produit du 3MF *standard* (norme 3MF Consortium), pas le format projet
-// propriétaire de Bambu. Bambu Studio et Orca lisent ce format générique et
-// conservent l'affectation des matériaux : l'utilisateur ouvre un seul
-// fichier et les deux couleurs sont déjà posées.
+// La géométrie et les matériaux suivent la norme 3MF Consortium. Mais
+// Bambu Studio IGNORE les `<basematerials>` de la norme : sans rien de
+// plus, il pose toutes les pièces sur le filament 1 et les deux couleurs
+// se confondent à l'ouverture.
+//
+// On ajoute donc `Metadata/model_settings.config`, le fichier que Bambu
+// lit réellement pour l'affectation des extrudeurs. L'index y est
+// 1-BASED, contrairement au `pindex` de la norme qui est 0-based.
+//
+// Ce qu'on n'écrit PAS, volontairement : `Metadata/project_settings.config`.
+// Il porterait les couleurs de filament, mais c'est un réglage de projet
+// complet qui écrase la configuration imprimante de celui qui ouvre le
+// fichier. Pour un fichier destiné à un client, le coût est trop grand :
+// les couleurs viennent donc de ses propres bobines, et la notice lui dit
+// lesquelles charger.
 
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>
+  <Default Extension="config" ContentType="text/xml"/>
 </Types>
 `;
 
@@ -89,25 +101,33 @@ export function partsTo3mf(parts, colors) {
   const objects = [];
   const items = [];
   const components = [];
+  // Ce qui servira à écrire les affectations d'extrudeur, en 1-based.
+  const assemblees = []; // { id, nom, extruder }
+  const annexes = [];    // { id, nom, extruder }
   let id = 2; // 1 est pris par <basematerials>
 
   for (const part of parts) {
     if (!part.mesh || part.mesh.isEmpty) continue;
     // Une pièce annexe (socle) prend la couleur claire par défaut : elle
     // s'imprime de toute façon dans un travail séparé.
-    const materialIndex = part.role === 'dark' ? 1 : 0;
+    const sombre = part.role === 'dark';
+    const materialIndex = sombre ? 1 : 0;
     objects.push(objectXml(part.mesh, id, materialIndex, part.mesh.name));
-    if (part.role === 'neutral') items.push(`<item objectid="${id}"/>`);
-    else components.push(`<component objectid="${id}"/>`);
+    const fiche = { id, nom: part.mesh.name, extruder: sombre ? 2 : 1 };
+    if (part.role === 'neutral') { items.push(`<item objectid="${id}"/>`); annexes.push(fiche); }
+    else { components.push(`<component objectid="${id}"/>`); assemblees.push(fiche); }
     id++;
   }
 
   // Les couleurs sont les composants d'UN objet : un lecteur 3MF peut
   // déplacer les items du build indépendamment, mais doit conserver les
   // positions relatives des composants (Core § 3.4 et 4.2).
+  let idAssemblage = null;
   if (components.length) {
+    idAssemblage = id;
     objects.push(`<object id="${id}" type="model" name="QR code assemblé"><components>${components.join('')}</components></object>`);
     items.unshift(`<item objectid="${id}"/>`);
+    id++;
   }
 
   const model =
@@ -123,7 +143,51 @@ export function partsTo3mf(parts, colors) {
       '[Content_Types].xml': strToU8(CONTENT_TYPES),
       '_rels/.rels': strToU8(RELS),
       '3D/3dmodel.model': strToU8(model),
+      'Metadata/model_settings.config': strToU8(modelSettingsXml({ idAssemblage, assemblees, annexes })),
     },
     { level: 6 },
   );
+}
+
+/**
+ * Affectation des extrudeurs telle que Bambu Studio la lit.
+ *
+ * Un objet assemblé porte ses pièces en `<part>`, chacune avec son propre
+ * extrudeur ; un objet seul (le socle) porte directement le sien. L'index
+ * est 1-based : `1` est le premier filament, et `0` n'est pas utilisé.
+ */
+function modelSettingsXml({ idAssemblage, assemblees, annexes }) {
+  const bloc = [];
+
+  if (idAssemblage != null && assemblees.length) {
+    const parties = assemblees
+      .map((p) =>
+        `<part id="${p.id}" subtype="normal_part">` +
+        `<metadata key="name" value="${escapeXml(p.nom)}"/>` +
+        `<metadata key="extruder" value="${p.extruder}"/>` +
+        `</part>`,
+      )
+      .join('');
+    bloc.push(
+      `<object id="${idAssemblage}">` +
+      `<metadata key="name" value="QR code assemblé"/>` +
+      // L'extrudeur de l'objet sert de repli : il doit désigner le fond
+      // clair, pas les modules, pour qu'une lecture partielle ne teinte pas
+      // toute la plaque en sombre.
+      `<metadata key="extruder" value="1"/>` +
+      parties +
+      `</object>`,
+    );
+  }
+
+  for (const p of annexes) {
+    bloc.push(
+      `<object id="${p.id}">` +
+      `<metadata key="name" value="${escapeXml(p.nom)}"/>` +
+      `<metadata key="extruder" value="${p.extruder}"/>` +
+      `</object>`,
+    );
+  }
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<config>${bloc.join('')}</config>\n`;
 }
