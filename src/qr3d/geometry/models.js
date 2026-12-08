@@ -95,7 +95,10 @@ export async function buildModel({ kind = 'plaque', mode = 'grave', matrix, para
       if (thin && !thin.ok) errors.push(`${d.label ?? 'La décoration'} présente des traits trop fins pour une buse de 0,4 mm. Agrandissez-la ou choisissez une police plus épaisse.`);
       const rings = placed.flatMap((s) => [toCCW(s.outline), ...s.holes.map(toCW)]);
       decorationSections.push(section(rings));
-      decorInfo.push({ place, kind: d.kind, width: b.w, height: b.h, pieces: d.solids.length, thin: thin?.lostFraction ?? null });
+      // `size` et `lines` remontent jusqu'au formulaire : c'est ce que la
+      // taille automatique a decide, et il faut pouvoir le lire sans
+      // ouvrir un export.
+      decorInfo.push({ place, kind: d.kind, width: b.w, height: b.h, size: d.size ?? null, lines: d.lines ?? null, pieces: d.solids.length, thin: thin?.lostFraction ?? null });
     }
     const ink = decorationSections.length ? own(kernel.CrossSection.union([qr, ...decorationSections])) : qr;
     let base = own(surface.extrude(baseHeight));

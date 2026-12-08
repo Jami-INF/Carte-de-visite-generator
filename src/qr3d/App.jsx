@@ -44,17 +44,32 @@ export default function App() {
   const payload = useMemo(() => contentErrors.length ? '' : buildPayload(debounced.payloadKind, debounced.fields), [debounced.payloadKind, debounced.fields, contentErrors]);
   const matrix = useMemo(() => buildMatrix(payload, debounced.ecc), [payload, debounced.ecc]);
   const contrast = useMemo(() => contrastReport(debounced.colors), [debounced.colors]);
+  // Largeur reellement disponible pour une decoration : la plaque moins
+  // ses marges et son cadre, moins un demi-millimetre de securite. C'est
+  // elle qui pilote le retour a la ligne et la taille automatique, donc
+  // elle doit etre connue AVANT de composer le texte.
+  const largeurUtile = useMemo(() => {
+    const marge = debounced.params.margin ?? 4;
+    const cadre = debounced.params.frame ?? 0;
+    const plaque = debounced.params.targetWidth
+      ?? (matrix ? matrix.size * (debounced.params.module ?? 2) + 2 * marge : 100);
+    return Math.max(12, plaque - 2 * marge - 2 * cadre - 1);
+  }, [debounced.params, matrix]);
+
   const [decorationResult, setDecorationResult] = useState(null);
-  const decorationsReady = decorationResult?.zones === debounced.zones && decorationResult?.signed === debounced.signed;
+  const decorationsReady = decorationResult?.zones === debounced.zones && decorationResult?.largeur === largeurUtile;
   useEffect(() => {
     let cancelled = false;
-    Promise.all([buildDecoration(debounced.zones.top), buildDecoration(debounced.zones.bottom), buildSignature(debounced.signed)])
+    const options = { maxWidthMm: largeurUtile };
+    // La signature est toujours posee : c'est la marque de l'atelier, pas
+    // une option a cocher.
+    Promise.all([buildDecoration(debounced.zones.top, options), buildDecoration(debounced.zones.bottom, options), buildSignature(true)])
       .then(([top, bottom, signature]) => {
-        if (!cancelled) setDecorationResult({ zones: debounced.zones, signed: debounced.signed, top, bottom, signature, error: top?.error ?? bottom?.error ?? null });
+        if (!cancelled) setDecorationResult({ zones: debounced.zones, largeur: largeurUtile, top, bottom, signature, error: top?.error ?? bottom?.error ?? null });
       })
-      .catch((error) => { if (!cancelled) setDecorationResult({ zones: debounced.zones, signed: debounced.signed, error: error.message }); });
+      .catch((error) => { if (!cancelled) setDecorationResult({ zones: debounced.zones, largeur: largeurUtile, error: error.message }); });
     return () => { cancelled = true; };
-  }, [debounced.zones, debounced.signed]);
+  }, [debounced.zones, largeurUtile]);
 
   const modelInput = useMemo(() => {
     if (!matrix || !decorationsReady || decorationResult.error) return null;
@@ -113,7 +128,7 @@ export default function App() {
           <h2 id="usage-title" className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">1. Choisissez un usage</h2>
           <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2 lg:grid-cols-5">
             {Object.entries(USE_CASES).map(([id, c]) => (
-              <button type="button" key={id} aria-pressed={state.preset === id} onClick={() => { setState((s) => ({ ...createProject(id), projectName: s.projectName, colors: s.colors, signed: s.signed })); setFileError(null); }} className={`rounded-2xl border p-4 text-left transition ${state.preset === id ? 'border-teal-700 bg-teal-800 text-white shadow-sm' : 'border-stone-200 bg-white text-slate-700 hover:border-teal-500'}`}>
+              <button type="button" key={id} aria-pressed={state.preset === id} onClick={() => { setState((s) => ({ ...createProject(id), projectName: s.projectName, colors: s.colors })); setFileError(null); }} className={`rounded-2xl border p-4 text-left transition ${state.preset === id ? 'border-teal-700 bg-teal-800 text-white shadow-sm' : 'border-stone-200 bg-white text-slate-700 hover:border-teal-500'}`}>
                 <span className="block text-sm font-bold">{c.label}</span>
                 <span className={`mt-1 block text-xs leading-relaxed ${state.preset === id ? 'text-teal-100' : 'text-slate-500'}`}>{c.detail}</span>
               </button>

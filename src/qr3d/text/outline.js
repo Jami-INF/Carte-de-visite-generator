@@ -148,30 +148,111 @@ function pathToContours(path, tolerance) {
  * @param spacingMm   interlettrage additionnel
  * @param tolerance   écart maximal de la polyligne à la courbe
  */
-export function textToSolids(police, texte, { sizeMm, spacingMm = 0, tolerance = 0.04 }) {
-  const propre = (texte ?? '').replace(/\s+/g, ' ').trim();
-  if (!propre || !police) return [];
-
+/** Largeur d'une ligne composee, en millimetres. */
+export function lineWidth(police, ligne, sizeMm, spacingMm = 0) {
+  if (!police || !ligne) return 0;
   const echelle = sizeMm / police.unitsPerEm;
-  const contours = [];
   let x = 0;
   let precedent = null;
-
-  for (const caractere of propre) {
+  for (const caractere of ligne) {
     const glyphe = police.charToGlyph(caractere);
     if (precedent) x += police.getKerningValue(precedent, glyphe) * echelle;
-
-    if (caractere !== ' ') {
-      const chemin = glyphe.getPath(x, 0, sizeMm);
-      contours.push(...pathToContours(chemin, tolerance));
-    }
-
     x += (glyphe.advanceWidth ?? police.unitsPerEm / 2) * echelle + spacingMm;
     precedent = glyphe;
   }
+  // Le dernier interlettrage ne compte pas : il n'y a plus de lettre apres.
+  return Math.max(0, x - spacingMm);
+}
 
-  // Simplification après coup : elle retire les points que la subdivision
-  // a posés sur des portions presque droites.
+/**
+ * Decoupe un texte en lignes qui tiennent dans `maxWidthMm`.
+ *
+ * La coupure se fait aux espaces, jamais au milieu d'un mot : une plaque
+ * porte des mots courts, et un mot coupe serait illisible grave. Un mot
+ * plus large que la place disponible reste donc seul sur sa ligne et
+ * depasse — c'est a la taille automatique, ou a l'avertissement de
+ * debordement, de le rattraper.
+ *
+ * Les retours a la ligne tapes par l'utilisateur sont respectes.
+ */
+export function wrapText(police, texte, { sizeMm, spacingMm = 0, maxWidthMm = null }) {
+  const lignes = [];
+  for (const paragraphe of String(texte ?? '').split(/\r?\n/)) {
+    const mots = paragraphe.replace(/[ \t]+/g, ' ').trim().split(' ').filter(Boolean);
+    if (!mots.length) continue;
+    if (!police || !Number.isFinite(maxWidthMm) || maxWidthMm <= 0) {
+      lignes.push(mots.join(' '));
+      continue;
+    }
+    let courante = '';
+    for (const mot of mots) {
+      const essai = courante ? `${courante} ${mot}` : mot;
+      if (courante && lineWidth(police, essai, sizeMm, spacingMm) > maxWidthMm) {
+        lignes.push(courante);
+        courante = mot;
+      } else {
+        courante = essai;
+      }
+    }
+    if (courante) lignes.push(courante);
+  }
+  return lignes;
+}
+
+/**
+ * Plus grande taille de corps qui tienne dans la largeur en `maxLines`
+ * lignes au plus, sans descendre sous `minSize`.
+ *
+ * Le parcours va du grand vers le petit : la premiere taille acceptee est
+ * donc la plus grande. Le nombre de lignes ne peut que croitre quand la
+ * taille augmente, ce qui rend ce parcours sur.
+ */
+export function autoTextSize(police, texte, { maxWidthMm, spacingMm = 0, maxLines = 3, minSize = 4, maxSize = 12 }) {
+  if (!police || !String(texte ?? '').trim() || !(maxWidthMm > 0)) return maxSize;
+  for (let taille = maxSize; taille >= minSize; taille -= 0.25) {
+    const lignes = wrapText(police, texte, { sizeMm: taille, spacingMm, maxWidthMm });
+    if (!lignes.length) return taille;
+    const debordement = lignes.some((l) => lineWidth(police, l, taille, spacingMm) > maxWidthMm);
+    if (lignes.length <= maxLines && !debordement) return taille;
+  }
+  return minSize;
+}
+
+/**
+ * Compose un texte et renvoie des solides (contour + trous) en mm.
+ *
+ * Les lignes sont centrees les unes sur les autres et empilees vers le
+ * bas. `buildModel` recentre ensuite le bloc entier dans sa bande.
+ */
+export function textToSolids(police, texte, { sizeMm, spacingMm = 0, tolerance = 0.04, maxWidthMm = null, interligne = 1.25 }) {
+  if (!police) return [];
+  const lignes = wrapText(police, texte, { sizeMm, spacingMm, maxWidthMm });
+  if (!lignes.length) return [];
+
+  const echelle = sizeMm / police.unitsPerEm;
+  const hauteurLigne = sizeMm * interligne;
+  const contours = [];
+
+  lignes.forEach((ligne, indice) => {
+    // Chaque ligne est centree sur x = 0.
+    let x = -lineWidth(police, ligne, sizeMm, spacingMm) / 2;
+    // `pathToContours` inverse Y : pour descendre une ligne dans le repere
+    // final, il faut donc AUGMENTER la coordonnee donnee a opentype.
+    const ligneDeBase = indice * hauteurLigne;
+    let precedent = null;
+    for (const caractere of ligne) {
+      const glyphe = police.charToGlyph(caractere);
+      if (precedent) x += police.getKerningValue(precedent, glyphe) * echelle;
+      if (caractere !== ' ') {
+        contours.push(...pathToContours(glyphe.getPath(x, ligneDeBase, sizeMm), tolerance));
+      }
+      x += (glyphe.advanceWidth ?? police.unitsPerEm / 2) * echelle + spacingMm;
+      precedent = glyphe;
+    }
+  });
+
+  // Simplification apres coup : elle retire les points que la subdivision
+  // a poses sur des portions presque droites.
   const simplifies = contours.map((c) => simplifyClosed(c, tolerance / 2));
   return groupContours(simplifies);
 }

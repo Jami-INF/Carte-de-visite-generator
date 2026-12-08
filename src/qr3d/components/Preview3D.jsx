@@ -36,17 +36,22 @@ export default function Preview3D({ parts, colors, size, info }) {
         controls.enableDamping = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         controls.dampingFactor = 0.1;
         scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+        // Une seule lumière projette une ombre, et elle est au-dessus.
         const key = new THREE.DirectionalLight(0xffffff, 2.4);
         key.position.set(-150, -200, 300);
         key.castShadow = true;
         key.shadow.mapSize.set(2048, 2048);
-        key.shadow.bias = -0.00001;
+        key.shadow.bias = -0.0004;
+        key.shadow.radius = 2.5;
         scene.add(key);
+        // Appoint SANS ombre. Il est placé sous la pièce pour déboucher le
+        // dessous du socle ; s'il projetait une ombre, celle-ci remonterait
+        // sur la plaque — rien n'éclaire un comptoir par en dessous, et
+        // deux ombres contradictoires se lisent immédiatement comme une
+        // erreur de rendu.
         const fill = new THREE.DirectionalLight(0xffffff, 1.4);
         fill.position.set(-100, -200, -300);
-        fill.castShadow = true;
-        fill.shadow.mapSize.set(1024, 1024);
-        fill.shadow.bias = -0.00001;
+        fill.castShadow = false;
         scene.add(fill);
         const group = new THREE.Group();
         scene.add(group);
@@ -140,10 +145,23 @@ export default function Preview3D({ parts, colors, size, info }) {
     const center = bounds.getCenter(new THREE.Vector3());
     group.position.copy(center.negate());
     engine.framing.radius = bounds.getBoundingSphere(new THREE.Sphere()).radius || 50;
-    for (const light of engine.lights) {
-      const radius = engine.framing.radius * 1.15;
-      Object.assign(light.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: 1, far: 1000 });
-      light.shadow.camera.updateProjectionMatrix();
+    // Cadrage de l'ombre sur la pièce réelle. Un volume near/far fixe de
+    // 1 à 1000 gaspille la précision de profondeur sur une plaque de
+    // 10 cm : c'est ce qui fait moirer les grandes faces planes.
+    const shadowLight = engine.lights.find((l) => l.castShadow);
+    if (shadowLight) {
+      const radius = engine.framing.radius * 1.2;
+      const distance = shadowLight.position.length();
+      Object.assign(shadowLight.shadow.camera, {
+        left: -radius, right: radius, top: radius, bottom: -radius,
+        near: Math.max(0.5, distance - radius * 2),
+        far: distance + radius * 2,
+      });
+      // Décalage le long de la normale, réglé avec la taille de la pièce :
+      // une valeur fixe moire sur une grande plaque et creuse les contacts
+      // sur un porte-clés.
+      shadowLight.shadow.normalBias = radius * 0.012;
+      shadowLight.shadow.camera.updateProjectionMatrix();
     }
     engine.framing.direction.set(...(view === 'dos' ? [0, -0.04, -1] : assembled ? [0.8, -2, 1.05] : view === 'face' ? [0, -0.01, 1] : [0.15, -0.6, 1]));
     engine.framing.up.set(...(view === 'dos' || view === 'face' ? [0, 1, 0] : [0, 0, 1]));

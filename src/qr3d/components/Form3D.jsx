@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { PAYLOAD_KINDS, WIFI_TYPES } from '../../lib/qr/payload.js';
 import { ECC_LEVELS } from '../../lib/qr/matrix.js';
-import { MODELS, MODES, LAYER_HEIGHTS } from '../geometry/params.js';
+import { MODELS, MODES } from '../geometry/params.js';
 import { CREATOR_NAME } from '../lib/signature.js';
 import Repliable from './Repliable.jsx';
 
@@ -296,10 +296,7 @@ export default function Form3D({ state, set, setField, setParam, info, fitSize }
         </div>
       </Repliable>
 
-      <Repliable
-        titre="Couleurs et signature"
-        resume={`${nomPalette(state.colors)}${state.signed ? ' · signée' : ''}`}
-      >
+      <Repliable titre="Couleurs" resume={nomPalette(state.colors)}>
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2 flex flex-wrap gap-2">
             {Object.entries(PALETTES).map(([nom, p]) => (
@@ -308,7 +305,7 @@ export default function Form3D({ state, set, setField, setParam, info, fitSize }
           </div>
           {['light', 'dark'].map((role) => <label key={role} className="col-span-1"><span className="mb-1 block text-xs font-medium text-slate-600">{role === 'light' ? 'Fond clair' : 'QR sombre'}</span><input type="color" value={state.colors[role]} onChange={(e) => set('colors', { ...state.colors, [role]: e.target.value })} className="h-9 w-full cursor-pointer rounded-lg border border-slate-300 bg-white" /></label>)}
           <p className="col-span-2 text-xs text-slate-500">Choisissez deux filaments très contrastés. L’aperçu ne mesure pas leur rendu réel.</p>
-          <label className="col-span-2 flex items-start gap-2 text-xs text-slate-600"><input type="checkbox" checked={!!state.signed} onChange={(e) => set('signed', e.target.checked)} className="mt-0.5 rounded border-slate-300" /><span>Signature « {CREATOR_NAME} » au dos<span className="mt-1 block text-slate-400">Petite gravure, sans couleur supplémentaire.</span></span></label>
+          <p className="col-span-2 text-xs text-slate-400">Signature « {CREATOR_NAME} » gravée au dos de chaque pièce, sans couleur supplémentaire.</p>
         </div>
       </Repliable>
 
@@ -318,8 +315,6 @@ export default function Form3D({ state, set, setField, setParam, info, fitSize }
       >
         <div className="grid grid-cols-2 gap-3">
           <Choice label="Correction d’erreur" value={ecc} options={ECC_LEVELS} onChange={(v) => set('ecc', v)} hint="Plus de correction donne aussi un QR plus dense. M convient à la plupart des plaques." />
-          <Choice label="Hauteur de couche" value={String(layerHeight)} options={Object.fromEntries(LAYER_HEIGHTS.map((h) => [String(h), { label: `${h} mm` }]))} onChange={(v) => set('layerHeight', Number(v))} />
-          <Num label="Première couche" value={state.firstLayerHeight} onChange={(v) => set('firstLayerHeight', v)} suffix="mm" min="0.08" max="0.32" step="0.04" span={2} hint="Doit correspondre au trancheur. Elle intervient dans le calcul de la pause filament." />
           {mode === 'relief' ? <Num label="Hauteur des modules" value={params.relief} onChange={(v) => setParam('relief', v)} suffix="mm" min="0.2" max="2" step="0.2" span={2} /> : <Num label="Profondeur gravée" value={params.engrave} onChange={(v) => setParam('engrave', v)} suffix="mm" min="0.2" max="1.6" step="0.2" span={2} />}
           <Num label="Dimensionner par module" value={info ? +info.module.toFixed(2) : params.module} onChange={(v) => setParam('module', v)} suffix="mm" min="0.8" max="8" step="0.1" span={2} hint="La saisie manuelle remplace la largeur fixe. En dessous de 1,6 mm, l’export est bloqué." />
         </div>

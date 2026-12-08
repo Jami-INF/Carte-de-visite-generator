@@ -192,14 +192,17 @@ function Zone({ place, titre, zone, setZone, info }) {
           <>
             <label className="col-span-2">
               <span className="mb-1 block text-xs font-medium text-slate-600">Texte</span>
-              <input
-                type="text"
+              <textarea
+                rows={2}
                 value={zone.text}
                 onChange={(e) => setZone(place, 'text', e.target.value)}
                 placeholder="Wifi invités"
-                maxLength={60}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
+                maxLength={120}
+                className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
               />
+              <span className="mt-1 block text-xs text-slate-400">
+                Le texte revient à la ligne tout seul s'il dépasse la plaque. Vous pouvez aussi couper où vous voulez avec Entrée.
+              </span>
             </label>
 
             <label className="col-span-2">
@@ -220,15 +223,35 @@ function Zone({ place, titre, zone, setZone, info }) {
               </span>
             </label>
 
-            <Curseur
-              label="Taille"
-              value={zone.size}
-              onChange={(v) => setZone(place, 'size', v)}
-              min={3}
-              max={24}
-              step={0.5}
-              format={(v) => `${String(v).replace('.', ',')} mm`}
-            />
+            <label className="col-span-2 flex items-start gap-2 text-xs text-slate-600">
+              <input
+                type="checkbox"
+                checked={zone.autoSize !== false}
+                onChange={(e) => setZone(place, 'autoSize', e.target.checked)}
+                className="mt-0.5 rounded border-slate-300"
+              />
+              <span>
+                Taille automatique
+                <span className="mt-0.5 block text-slate-400">
+                  {zone.autoSize === false
+                    ? 'Décochée : vous fixez le corps vous-même.'
+                    : info?.size
+                      ? `Corps de ${info.size.toFixed(1).replace('.', ',')} mm sur ${info.lines} ligne${info.lines > 1 ? 's' : ''}.`
+                      : 'La plus grande taille qui tienne dans la plaque, en trois lignes au plus.'}
+                </span>
+              </span>
+            </label>
+            {zone.autoSize === false && (
+              <Curseur
+                label="Taille"
+                value={zone.size}
+                onChange={(v) => setZone(place, 'size', v)}
+                min={3}
+                max={24}
+                step={0.5}
+                format={(v) => `${String(v).replace('.', ',')} mm`}
+              />
+            )}
             <Curseur
               label="Interlettrage"
               value={zone.spacing}

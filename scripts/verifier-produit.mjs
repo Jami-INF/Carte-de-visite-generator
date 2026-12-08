@@ -8,6 +8,8 @@ import { buildPayload, buildVCard, normalizeUrl, payloadErrors } from '../src/li
 import { createProject, USE_CASES } from '../src/qr3d/lib/presets.js';
 import { normalizeProject, parseProject, serializeProject } from '../src/qr3d/lib/project.js';
 import { buildDecoration } from '../src/qr3d/lib/decorations.js';
+import { loadFont, wrapText, lineWidth } from '../src/qr3d/text/outline.js';
+import { solidsBounds } from '../src/qr3d/geometry/contours.js';
 import { buildSignature } from '../src/qr3d/lib/signature.js';
 import { contrastReport } from '../src/qr3d/lib/contrast.js';
 import { bitmapDimensions, bitmapToSolids } from '../src/qr3d/image/trace.js';
@@ -60,6 +62,40 @@ await check('texte trop fin → export bloqué', async () => {
   const top = await buildDecoration({ type: 'text', text: 'Petit', font: 'inter-regular', size: 3, spacing: 0 });
   const model = await make({ decorations: { top } });
   assert.equal(model.status.level, 'block');
+});
+await check('texte long → plusieurs lignes, aucune plus large que la plaque', async () => {
+  const largeur = 70;
+  const police = await loadFont('archivo-black');
+  const texte = 'Scannez et connectez-vous au wifi des invit\u00e9s';
+  const lignes = wrapText(police, texte, { sizeMm: 7, spacingMm: 0, maxWidthMm: largeur });
+  assert.ok(lignes.length > 1, `attendu plusieurs lignes, re\u00e7u ${lignes.length}`);
+  for (const ligne of lignes) {
+    assert.ok(lineWidth(police, ligne, 7, 0) <= largeur, `ligne trop large : ${ligne}`);
+  }
+  // Aucun mot perdu ni invent\u00e9 au passage.
+  assert.equal(lignes.join(' ').replace(/\s+/g, ' '), texte);
+});
+await check('les retours \u00e0 la ligne tap\u00e9s sont respect\u00e9s', async () => {
+  const police = await loadFont('archivo-black');
+  assert.deepEqual(wrapText(police, 'WIFI\nINVIT\u00c9S', { sizeMm: 8, spacingMm: 0, maxWidthMm: 200 }), ['WIFI', 'INVIT\u00c9S']);
+});
+await check('taille automatique : tient dans la largeur, reste imprimable', async () => {
+  const police = await loadFont('archivo-black');
+  const court = await buildDecoration({ type: 'text', text: 'WIFI', font: 'archivo-black', spacing: 0 }, { maxWidthMm: 80 });
+  const long = await buildDecoration({ type: 'text', text: 'Scannez et connectez-vous au r\u00e9seau des invit\u00e9s', font: 'archivo-black', spacing: 0 }, { maxWidthMm: 80 });
+  // Un texte court obtient un corps plus gros qu'un texte long.
+  assert.ok(court.size > long.size, `${court.size} devrait d\u00e9passer ${long.size}`);
+  assert.ok(long.lines > 1 && long.lines <= 3, `${long.lines} ligne(s)`);
+  // Et rien ne d\u00e9borde.
+  for (const d of [court, long]) {
+    const b = solidsBounds(d.solids);
+    assert.ok(b.w <= 80, `${b.w} mm pour 80 disponibles`);
+  }
+});
+await check('taille automatique d\u00e9sactiv\u00e9e \u2192 la valeur r\u00e9gl\u00e9e est respect\u00e9e', async () => {
+  const d = await buildDecoration({ type: 'text', text: 'WIFI', font: 'archivo-black', size: 6, spacing: 0, autoSize: false }, { maxWidthMm: 80 });
+  assert.equal(d.size, 6);
+  assert.equal(d.auto, false);
 });
 await check('caractère non disponible → erreur visible', () => assert.rejects(buildDecoration({ type: 'text', text: 'Logo 🦊', font: 'archivo-black', size: 7, spacing: 0 }), /Caractère/));
 
