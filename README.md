@@ -130,6 +130,14 @@ Les noms de clés et le format des valeurs sont relevés sur un projet
 réellement exporté par Bambu Studio pour une A1, pas devinés à partir de
 documentation tierce.
 
+À l’ouverture, le filament qui porte une couleur imposée par le fichier
+apparaît comme **préréglage de projet** — affiché `(nom-du-fichier.3mf)`
+au lieu de `PLA Basic`. C’est le comportement normal dès qu’une teinte est
+fixée, pas un défaut du fichier : tout projet multicolore fait pareil. Pour
+que ce préréglage ne parte jamais des valeurs par défaut du trancheur, le
+fichier écrit aussi les valeurs physiques du PLA Basic — 220 °C à la buse,
+65 °C au plateau, diamètre 1,75, débit 0,98, 21 mm³/s.
+
 Reste vrai : c’est un fichier géométrique, pas un projet machine. Les
 réglages se vérifient dans le trancheur, et aucun G-code ni contrôle
 d’imprimante n’est fourni par le site.

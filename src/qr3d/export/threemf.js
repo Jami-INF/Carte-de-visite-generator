@@ -36,13 +36,14 @@ const RELS = `<?xml version="1.0" encoding="UTF-8"?>
 // Version relevée sur les projets Bambu Studio de cette machine : c'est une
 // valeur que ce lecteur accepte. Elle n'est lue que comme numéro de
 // générateur.
-const ESTAMPILLE = 'BambuStudio-02.08.02.61';
+const VERSION_BAMBU = '02.08.02.61';
+const ESTAMPILLE = `BambuStudio-${VERSION_BAMBU}`;
 
 const SLICE_INFO = `<?xml version="1.0" encoding="UTF-8"?>
 <config>
   <header>
     <header_item key="X-BBL-Client-Type" value="slicer"/>
-    <header_item key="X-BBL-Client-Version" value="02.08.02.61"/>
+    <header_item key="X-BBL-Client-Version" value="${VERSION_BAMBU}"/>
   </header>
 </config>
 `;
@@ -262,11 +263,31 @@ function projectSettingsJson(palette) {
   return JSON.stringify(
     {
       from: 'project',
+      name: 'project_settings',
+      version: VERSION_BAMBU,
       filament_colour: palette.map((p) => p.color.toUpperCase()),
       filament_multi_colour: palette.map((p) => p.color.toUpperCase()),
       filament_type: pour_chaque('PLA'),
       filament_ids: pour_chaque('GFA00'),
+      filament_vendor: pour_chaque('Bambu Lab'),
       filament_settings_id: pour_chaque('Bambu PLA Basic @BBL A1'),
+      // Valeurs physiques du profil « Bambu PLA Basic @BBL A1 ».
+      // Bambu Studio retrouve normalement ces valeurs tout seul à partir du
+      // nom de profil ci-dessus ; les écrire ne change donc rien dans le cas
+      // courant. Elles sont là pour le cas contraire : si le lecteur partait
+      // de ses valeurs par défaut au lieu du profil nommé, une plaque PLA
+      // sortirait à la mauvaise température. Relevées sur un projet A1 buse
+      // 0,4 exporté par Bambu Studio.
+      nozzle_temperature: pour_chaque('220'),
+      nozzle_temperature_initial_layer: pour_chaque('220'),
+      hot_plate_temp: pour_chaque('65'),
+      hot_plate_temp_initial_layer: pour_chaque('65'),
+      textured_plate_temp: pour_chaque('65'),
+      textured_plate_temp_initial_layer: pour_chaque('65'),
+      filament_diameter: pour_chaque('1.75'),
+      filament_density: pour_chaque('1.26'),
+      filament_flow_ratio: pour_chaque('0.98'),
+      filament_max_volumetric_speed: pour_chaque('21'),
       nozzle_diameter: ['0.4'],
       printer_model: 'Bambu Lab A1',
       printer_variant: '0.4',

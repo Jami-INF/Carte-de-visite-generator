@@ -91,6 +91,13 @@ await check('3MF : chaque pi\u00e8ce porte son extrudeur, en 1-based', async () 
   const reglages = JSON.parse(strFromU8(zip['Metadata/project_settings.config']));
   assert.deepEqual(reglages.filament_colour, [DEFAULT_COLORS.light.toUpperCase(), DEFAULT_COLORS.dark.toUpperCase()]);
   assert.equal(reglages.filament_colour.length, reglages.filament_type.length);
+  // Les valeurs physiques du PLA Basic : une plaque sortie aux températures
+  // par défaut du trancheur n'accrocherait pas au plateau.
+  for (const cle of ['nozzle_temperature', 'nozzle_temperature_initial_layer', 'hot_plate_temp', 'filament_diameter']) {
+    assert.equal(reglages[cle]?.length, reglages.filament_colour.length, `${cle} : une entrée par filament`);
+  }
+  assert.deepEqual(reglages.nozzle_temperature, ['220', '220']);
+  assert.deepEqual(reglages.filament_diameter, ['1.75', '1.75']);
   assert.equal(reglages.printer_settings_id, 'Bambu Lab A1 0.4 nozzle');
 
   // Le verrou : Bambu Studio ne lit Metadata/*.config QUE si l application
