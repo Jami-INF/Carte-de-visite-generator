@@ -54,6 +54,23 @@ const SLICE_INFO = `<?xml version="1.0" encoding="UTF-8"?>
 // métadonnées Bambu est 4x4 (16 valeurs).
 const IDENTITE_4X4 = '1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1';
 const IDENTITE_4X3 = '1 0 0 0 1 0 0 0 1 0 0 0';
+const PLATEAU_A1 = 256;
+
+// Le repère de conception commence à (0, 0), au coin de la plaque.
+// Le build 3MF doit placer l'ensemble au centre du plateau A1 : déplacer
+// chaque couleur séparément ferait perdre leur alignement. La translation
+// de l'instance laisse intacts les maillages et leurs coordonnées locales.
+function placementSurPlateau(parts) {
+  const bounds = parts.map((part) => part.mesh.bbox());
+  const min = [0, 1, 2].map((axis) => Math.min(...bounds.map((b) => b.min[axis])));
+  const max = [0, 1, 2].map((axis) => Math.max(...bounds.map((b) => b.max[axis])));
+  const translation = [
+    PLATEAU_A1 / 2 - (min[0] + max[0]) / 2,
+    PLATEAU_A1 / 2 - (min[1] + max[1]) / 2,
+    -min[2],
+  ].map((value) => +value.toFixed(6));
+  return `1 0 0 0 1 0 0 0 1 ${translation.join(' ')}`;
+}
 
 // UUID déterministes : l'export d'un même modèle doit donner le même
 // fichier, octet pour octet. Seule l'unicité dans le paquet importe.
@@ -116,6 +133,9 @@ function objectXml(mesh, id, materialIndex, name) {
  */
 export function partsTo3mf(parts, colors) {
   if (!/^#[a-f\d]{6}$/i.test(colors.light ?? '') || !/^#[a-f\d]{6}$/i.test(colors.dark ?? '')) throw new Error('Couleur de filament invalide.');
+  const exportParts = parts.filter((part) => part.mesh && !part.mesh.isEmpty);
+  if (!exportParts.length) throw new Error('Aucune pièce à exporter.');
+  const placement = placementSurPlateau(exportParts);
   const palette = [
     { key: 'light', name: 'Clair', color: colors.light },
     { key: 'dark', name: 'Sombre', color: colors.dark },
@@ -131,8 +151,7 @@ export function partsTo3mf(parts, colors) {
   const annexes = [];    // pièces imprimées à part (socle)
   let id = 2; // 1 est pris par <basematerials>
 
-  for (const part of parts) {
-    if (!part.mesh || part.mesh.isEmpty) continue;
+  for (const part of exportParts) {
     // Une pièce annexe (socle) prend la couleur claire : elle s'imprime de
     // toute façon dans un travail séparé.
     const sombre = part.role === 'dark';
@@ -155,11 +174,11 @@ export function partsTo3mf(parts, colors) {
   const instances = [];
   const items = [];
   if (idAssemblage != null) {
-    items.push(`<item objectid="${idAssemblage}" p:UUID="${uuid(900 + idAssemblage)}" transform="${IDENTITE_4X3}" printable="1"/>`);
+    items.push(`<item objectid="${idAssemblage}" p:UUID="${uuid(900 + idAssemblage)}" transform="${placement}" printable="1"/>`);
     instances.push(idAssemblage);
   }
   for (const a of annexes) {
-    items.push(`<item objectid="${a.id}" p:UUID="${uuid(900 + a.id)}" transform="${IDENTITE_4X3}" printable="1"/>`);
+    items.push(`<item objectid="${a.id}" p:UUID="${uuid(900 + a.id)}" transform="${placement}" printable="1"/>`);
     instances.push(a.id);
   }
 
@@ -250,7 +269,7 @@ function modelSettingsXml({ idAssemblage, assemblees, annexes, instances }) {
 }
 
 /**
- * Réglages de projet, réduits à ce qui détermine les filaments.
+ * Réglages de projet : filaments et plateau de l’A1.
  *
  * Noms de clés et formats relevés sur un projet réellement exporté par
  * Bambu Studio pour une A1 à buse 0,4. Les tableaux ont une entrée par
@@ -268,6 +287,7 @@ function projectSettingsJson(palette) {
       filament_colour: palette.map((p) => p.color.toUpperCase()),
       filament_multi_colour: palette.map((p) => p.color.toUpperCase()),
       filament_type: pour_chaque('PLA'),
+      filament_is_support: pour_chaque('0'),
       filament_ids: pour_chaque('GFA00'),
       filament_vendor: pour_chaque('Bambu Lab'),
       filament_settings_id: pour_chaque('Bambu PLA Basic @BBL A1'),
@@ -292,6 +312,8 @@ function projectSettingsJson(palette) {
       printer_model: 'Bambu Lab A1',
       printer_variant: '0.4',
       printer_settings_id: 'Bambu Lab A1 0.4 nozzle',
+      printable_area: ['0x0', `${PLATEAU_A1}x0`, `${PLATEAU_A1}x${PLATEAU_A1}`, `0x${PLATEAU_A1}`],
+      printable_height: String(PLATEAU_A1),
       print_settings_id: '0.20mm Standard @BBL A1',
     },
     null,

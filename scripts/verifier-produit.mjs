@@ -91,6 +91,7 @@ await check('3MF : chaque pi\u00e8ce porte son extrudeur, en 1-based', async () 
   const reglages = JSON.parse(strFromU8(zip['Metadata/project_settings.config']));
   assert.deepEqual(reglages.filament_colour, [DEFAULT_COLORS.light.toUpperCase(), DEFAULT_COLORS.dark.toUpperCase()]);
   assert.equal(reglages.filament_colour.length, reglages.filament_type.length);
+  assert.deepEqual(reglages.filament_is_support, ['0', '0']);
   // Les valeurs physiques du PLA Basic : une plaque sortie aux températures
   // par défaut du trancheur n'accrocherait pas au plateau.
   for (const cle of ['nozzle_temperature', 'nozzle_temperature_initial_layer', 'hot_plate_temp', 'filament_diameter']) {
@@ -99,6 +100,8 @@ await check('3MF : chaque pi\u00e8ce porte son extrudeur, en 1-based', async () 
   assert.deepEqual(reglages.nozzle_temperature, ['220', '220']);
   assert.deepEqual(reglages.filament_diameter, ['1.75', '1.75']);
   assert.equal(reglages.printer_settings_id, 'Bambu Lab A1 0.4 nozzle');
+  assert.deepEqual(reglages.printable_area, ['0x0', '256x0', '256x256', '0x256']);
+  assert.equal(Number(reglages.printable_height), 256);
 
   // Le verrou : Bambu Studio ne lit Metadata/*.config QUE si l application
   // declaree commence par BambuStudio-. Sans cette estampille, tout ce qui
@@ -112,6 +115,62 @@ await check('3MF : chaque pi\u00e8ce porte son extrudeur, en 1-based', async () 
   // Les p:UUID sont uniques dans le paquet.
   const uuids = [...modele.matchAll(/p:UUID="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(uuids).size, uuids.length, 'p:UUID duplique');
+});
+function placement3mf(parts) {
+  const zip = unzipSync(partsTo3mf(parts, DEFAULT_COLORS));
+  const xml = strFromU8(zip['3D/3dmodel.model']);
+  const items = [...xml.matchAll(/<item\b[^>]*\btransform="([^"]+)"/g)];
+  assert.ok(items.length, 'aucune instance placée sur le plateau');
+  const transforms = items.map((item) => item[1].split(' ').map(Number));
+  for (const transform of transforms) {
+    assert.deepEqual(transform.slice(0, 9), [1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    assert.ok(transform.every(Number.isFinite));
+    assert.deepEqual(transform, transforms[0], 'les instances doivent conserver leurs positions relatives');
+  }
+  const bounds = parts.filter((p) => p.mesh && !p.mesh.isEmpty).map((p) => p.mesh.bbox());
+  const min = [0, 1, 2].map((axis) => Math.min(...bounds.map((b) => b.min[axis])));
+  const max = [0, 1, 2].map((axis) => Math.max(...bounds.map((b) => b.max[axis])));
+  const translation = transforms[0].slice(9);
+  for (const axis of [0, 1]) assert.ok(Math.abs((min[axis] + max[axis]) / 2 + translation[axis] - 128) < 1e-5, `axe ${axis} décentré`);
+  assert.ok(Math.abs(min[2] + translation[2]) < 1e-5, 'la base doit reposer à Z = 0');
+  for (const component of xml.matchAll(/<component\b[^>]*\btransform="([^"]+)"/g)) {
+    assert.equal(component[1], '1 0 0 0 1 0 0 0 1 0 0 0', 'les couleurs doivent rester dans leur repère commun');
+  }
+  return { xml, translation, min, max };
+}
+await check('3MF : les cinq supports sont centrés à 128 / 128, gravés et en relief', async () => {
+  for (const kind of Object.keys(MODELS)) for (const mode of ['grave', 'relief']) {
+    const model = await make({ kind, mode, params: { ...MODELS[kind].defaults, targetWidth: 90 } });
+    const { min, max, translation } = placement3mf(model.parts.filter((p) => p.role !== 'neutral'));
+    for (const axis of [0, 1]) {
+      assert.ok(min[axis] + translation[axis] > 0);
+      assert.ok(max[axis] + translation[axis] < 256);
+    }
+  }
+});
+await check('3MF : une plaque de 240 mm conserve 8 mm de marge sur le plateau A1', async () => {
+  const model = await make({ params: { targetWidth: 240 } });
+  const { min, max, translation } = placement3mf(model.parts);
+  assert.ok(Math.abs(min[0] + translation[0] - 8) < 1e-5);
+  assert.ok(Math.abs(max[0] + translation[0] - 248) < 1e-5);
+});
+await check('3MF : centrage commun de pièces décalées, sans modifier les maillages', () => {
+  const parts = [
+    { role: 'light', mesh: new Mesh('fond').addBox(10, -20, 4, 20, 30, 3) },
+    { role: 'dark', mesh: new Mesh('motif').addBox(14, -15, 7, 5, 10, 0.6) },
+  ];
+  const before = parts.map((p) => Array.from(p.mesh.v));
+  const { translation } = placement3mf(parts);
+  assert.deepEqual(translation, [108, 133, -4]);
+  assert.deepEqual(parts.map((p) => Array.from(p.mesh.v)), before);
+});
+await check('3MF : une annexe conserve son écart à la plaque pendant le centrage', async () => {
+  const model = await make({ kind: 'chevalet' });
+  const { xml } = placement3mf(model.parts);
+  assert.equal((xml.match(/<item /g) ?? []).length, 2);
+});
+await check('3MF : un export vide est refusé avant tout placement invalide', () => {
+  assert.throws(() => partsTo3mf([], DEFAULT_COLORS), /Aucune pièce/);
 });
 await check('texte long → plusieurs lignes, aucune plus large que la plaque', async () => {
   const largeur = 70;

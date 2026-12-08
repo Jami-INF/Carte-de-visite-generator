@@ -186,6 +186,12 @@ filaments et l’identité machine, tout le reste reste au profil de celui qui
 ouvre. En contrepartie il fixe le profil sur **A1 buse 0,4**, qui est la
 machine de ce projet.
 
+L’instance du 3MF est centrée sur le plateau A1 de 256 × 256 mm, à
+**X = 128 mm, Y = 128 mm**, avec sa base à Z = 0. La translation porte sur
+l’ensemble assemblé : les couleurs restent alignées, et les coordonnées des
+maillages de conception et des STL restent inchangées. Le contour du plateau
+est aussi écrit dans les réglages du projet.
+
 Les noms de clés et le format des valeurs sont relevés sur un projet
 réellement exporté par Bambu Studio pour une A1, pas devinés à partir de
 documentation tierce.
