@@ -12,7 +12,11 @@ export { buildVCard, normalizeUrl };
 // - none / contenu vide : pas de QR
 function qrPayload(data, mode) {
   if (mode === 'vcard') return buildVCard(data);
-  if (mode === 'website') return normalizeUrl(data.website) || null;
+  if (mode === 'website') {
+    const url = normalizeUrl(data.website);
+    if (!url) throw new Error('Saisissez une adresse web valide pour afficher le QR, ou choisissez « Aucun ».');
+    return url;
+  }
   return null;
 }
 

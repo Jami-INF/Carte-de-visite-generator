@@ -85,7 +85,7 @@ export function snapSurfaceToLayers(height, layerHeight = DEFAULT_LAYER, firstLa
 // Les modèles de produit. `defaults` sert à l'initialisation du formulaire.
 export const MODELS = {
   plaque: {
-    label: 'Plaque',
+    label: 'Plaque libre',
     hint: 'À poser ou à coller. Le modèle de base.',
     defaults: {
       module: 2.4,
@@ -117,7 +117,7 @@ export const MODELS = {
     },
   },
   aimant: {
-    label: 'Aimant',
+    label: 'Plaque aimantée',
     hint: 'Logement pour aimant néodyme collé au dos.',
     defaults: {
       module: 2.2,
@@ -135,7 +135,7 @@ export const MODELS = {
     },
   },
   chevalet: {
-    label: 'Chevalet',
+    label: 'Présentoir sur socle',
     hint: 'Plaque remplaçable et socle large. Idéal sur un comptoir.',
     defaults: {
       module: 2.6,
@@ -152,7 +152,7 @@ export const MODELS = {
     },
   },
   murale: {
-    label: 'Murale',
+    label: 'Plaque murale',
     hint: 'Deux trous de fixation hors du QR. Vis et chevilles non fournies.',
     defaults: {
       module: 2.4, thickness: 3.2, relief: 0.6, engrave: 0.6,

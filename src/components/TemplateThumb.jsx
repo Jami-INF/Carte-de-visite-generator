@@ -165,7 +165,7 @@ export default function TemplateThumb({ id, label, accent, selected, onSelect })
       aria-pressed={selected}
       className={`group flex flex-col overflow-hidden rounded-lg border bg-white text-left transition ${
         selected
-          ? 'border-sky-500 ring-2 ring-sky-200'
+          ? 'border-teal-500 ring-2 ring-teal-200'
           : 'border-slate-300 hover:border-slate-400'
       }`}
     >
@@ -175,7 +175,7 @@ export default function TemplateThumb({ id, label, accent, selected, onSelect })
       </span>
       <span
         className={`px-2 py-1.5 text-center text-xs font-medium ${
-          selected ? 'text-sky-700' : 'text-slate-600'
+          selected ? 'text-teal-700' : 'text-slate-600'
         }`}
       >
         {label}

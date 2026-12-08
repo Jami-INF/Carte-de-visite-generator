@@ -9,7 +9,7 @@ export function loadProject() {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : null;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -21,8 +21,9 @@ export function loadProject() {
 export function saveProject(project) {
   try {
     localStorage.setItem(KEY, JSON.stringify(project));
+    return true;
   } catch {
-    /* stockage indisponible : on continue sans sauvegarder */
+    return false;
   }
 }
 

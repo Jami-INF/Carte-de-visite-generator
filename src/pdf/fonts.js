@@ -1,25 +1,24 @@
 import { Font } from '@react-pdf/renderer';
 
-// Roboto en TTF statique (react-pdf ne supporte ni les WOFF2 ni les
-// polices variables). URLs gstatic stables, utilisées par les exemples
-// officiels de react-pdf.
+// TTF statiques livrés avec le site : aucun appel à un service de polices.
+const fonts = `${import.meta.env.BASE_URL}fonts/`;
 Font.register({
   family: 'Roboto',
   fonts: [
     {
-      src: 'https://fonts.gstatic.com/s/roboto/v30/KFOlCnqEu92Fr1MmSU5fBBc9.ttf',
+      src: fonts + 'roboto-light.ttf',
       fontWeight: 300,
     },
     {
-      src: 'https://fonts.gstatic.com/s/roboto/v30/KFOmCnqEu92Fr1Mu4mxP.ttf',
+      src: fonts + 'roboto-regular.ttf',
       fontWeight: 400,
     },
     {
-      src: 'https://fonts.gstatic.com/s/roboto/v30/KFOlCnqEu92Fr1MmEU9fBBc9.ttf',
+      src: fonts + 'roboto-medium.ttf',
       fontWeight: 500,
     },
     {
-      src: 'https://fonts.gstatic.com/s/roboto/v30/KFOlCnqEu92Fr1MmWUlfBBc9.ttf',
+      src: fonts + 'roboto-bold.ttf',
       fontWeight: 700,
     },
   ],
@@ -30,11 +29,11 @@ Font.register({
   family: 'PT Serif',
   fonts: [
     {
-      src: 'https://fonts.gstatic.com/s/ptserif/v17/EJRVQgYoZZY2vCFuvDFRxL6ddjb-.ttf',
+      src: fonts + 'pt-serif-regular.ttf',
       fontWeight: 400,
     },
     {
-      src: 'https://fonts.gstatic.com/s/ptserif/v17/EJRSQgYoZZY2vCFuvAnt65qVXSr3pNNB.ttf',
+      src: fonts + 'pt-serif-bold.ttf',
       fontWeight: 700,
     },
   ],

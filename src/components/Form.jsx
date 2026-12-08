@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { FORMATS, TEMPLATES, ACCENT_PRESETS, QR_MODES } from '../pdf/constants.js';
+import { FORMATS, TEMPLATES, ACCENT_PRESETS, QR_MODES, QR_TEMPLATES } from '../pdf/constants.js';
 import { fileToLogo } from '../lib/image.js';
 import TemplateThumb from './TemplateThumb.jsx';
 
@@ -14,7 +14,7 @@ const FIELDS = [
   { key: 'address', label: 'Adresse', placeholder: '12 rue des Lilas, 75011 Paris' },
 ];
 
-function Field({ field, value, onChange, onFocus }) {
+function Field({ field, value, onChange, onBlur, error, warning }) {
   return (
     <label className={field.half ? 'col-span-1' : 'col-span-2'}>
       <span className="mb-1 block text-xs font-medium text-slate-600">
@@ -22,12 +22,17 @@ function Field({ field, value, onChange, onFocus }) {
       </span>
       <input
         type={field.type ?? 'text'}
+        aria-label={field.label}
         value={value}
         placeholder={field.placeholder}
         onChange={(e) => onChange(field.key, e.target.value)}
-        onFocus={() => onFocus?.(field.key)}
-        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
+        onBlur={() => onBlur?.(field.key)}
+        maxLength={250}
+        aria-invalid={!!error}
+        aria-describedby={error || warning ? `hint-${field.key}` : undefined}
+        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-200"
       />
+      {(error || warning) && <span id={`hint-${field.key}`} role={error ? 'alert' : undefined} className={`mt-1 block text-xs ${error ? 'text-red-700' : 'text-amber-800'}`}>{error || warning}</span>}
     </label>
   );
 }
@@ -65,7 +70,7 @@ function LogoPicker({ logo, onLogoChange }) {
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="rounded-lg border border-dashed border-slate-400 bg-white px-4 py-2 text-sm text-slate-600 transition hover:border-sky-500 hover:text-sky-700"
+          className="rounded-lg border border-dashed border-slate-400 bg-white px-4 py-2 text-sm text-slate-600 transition hover:border-teal-500 hover:text-teal-700"
         >
           {logo ? 'Changer l’image…' : 'Importer une image…'}
         </button>
@@ -97,7 +102,7 @@ function AccentPicker({ accent, onAccentChange }) {
       <span className="mb-1 block text-xs font-medium text-slate-600">
         Couleur d'accent
       </span>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {ACCENT_PRESETS.map((color) => (
           <button
             key={color}
@@ -108,7 +113,7 @@ function AccentPicker({ accent, onAccentChange }) {
             style={{ backgroundColor: color }}
             className={`h-8 w-8 rounded-full transition ${
               accent === color
-                ? 'ring-2 ring-sky-500 ring-offset-2'
+                ? 'ring-2 ring-teal-500 ring-offset-2'
                 : 'hover:scale-110'
             }`}
           />
@@ -131,10 +136,7 @@ function QrPicker({ qrMode, onQrModeChange }) {
   return (
     <div>
       <span className="mb-1 block text-xs font-medium text-slate-600">
-        Code QR{' '}
-        <span className="font-normal text-slate-400">
-          (templates Moderne, Contraste, Bandeau, Bicolore)
-        </span>
+        Code QR
       </span>
       <div className="grid grid-cols-3 gap-2">
         {Object.entries(QR_MODES).map(([key, { label, detail }]) => (
@@ -146,7 +148,7 @@ function QrPicker({ qrMode, onQrModeChange }) {
             title={detail}
             className={`rounded-lg border px-2 py-2 text-center text-sm font-medium transition ${
               qrMode === key
-                ? 'border-sky-500 bg-sky-50 text-sky-700 ring-2 ring-sky-200'
+                ? 'border-teal-500 bg-teal-50 text-teal-700 ring-2 ring-teal-200'
                 : 'border-slate-300 bg-white text-slate-600 hover:border-slate-400'
             }`}
           >
@@ -164,7 +166,11 @@ function QrPicker({ qrMode, onQrModeChange }) {
 export default function Form({
   data,
   onFieldChange,
-  onFieldFocus,
+  onFieldBlur,
+  step = 1,
+  editContent = false,
+  errors = {},
+  warnings = {},
   template,
   onTemplateChange,
   format,
@@ -178,7 +184,7 @@ export default function Form({
 }) {
   return (
     <div className="space-y-6">
-      <section>
+      <section hidden={step !== 1 && !editContent}>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
           Vos informations
         </h2>
@@ -189,15 +195,17 @@ export default function Form({
               field={field}
               value={data[field.key]}
               onChange={onFieldChange}
-              onFocus={onFieldFocus}
+              onBlur={onFieldBlur}
+              error={errors[field.key]}
+              warning={warnings[field.key]}
             />
           ))}
         </div>
       </section>
 
-      <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
-          Style de la carte
+      <section hidden={step !== 0}>
+        <h2 className="sr-only">
+          Choisissez un style
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {Object.entries(TEMPLATES).map(([key, { label }]) => (
@@ -213,25 +221,21 @@ export default function Form({
         </div>
       </section>
 
-      <section>
+      <section hidden={step === 0}>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
           Personnalisation
         </h2>
         <div className="space-y-4">
-          <AccentPicker accent={accent} onAccentChange={onAccentChange} />
+          {template !== 'minimal' && <AccentPicker accent={accent} onAccentChange={onAccentChange} />}
           <LogoPicker logo={logo} onLogoChange={onLogoChange} />
-          <QrPicker qrMode={qrMode} onQrModeChange={onQrModeChange} />
-          <p className="text-xs text-slate-400">
-            Le template « Minimaliste » reste volontairement monochrome ; les
-            autres utilisent la couleur d'accent. L'image est recadrée
-            automatiquement au format de chaque template : pastille ronde
-            (Minimaliste, Élégant), pleine colonne (Moderne), vignette
-            (Contraste).
-          </p>
+          {QR_TEMPLATES.includes(template)
+            ? <QrPicker qrMode={qrMode} onQrModeChange={onQrModeChange} />
+            : <p className="text-sm text-slate-500">Ce style est sans QR. <button type="button" className="font-medium text-teal-800 underline" onClick={() => onTemplateChange('modern')}>Choisir un style avec QR</button></p>}
+
         </div>
       </section>
 
-      <section>
+      <section hidden={step !== 2}>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
           Format d'impression
         </h2>
@@ -242,15 +246,15 @@ export default function Form({
               type="button"
               onClick={() => onFormatChange(key)}
               aria-pressed={format === key}
-              className={`flex w-full items-center justify-between rounded-lg border px-4 py-3 text-left transition ${
+              className={`flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-3 text-left transition ${
                 format === key
-                  ? 'border-sky-500 bg-sky-50 ring-2 ring-sky-200'
+                  ? 'border-teal-500 bg-teal-50 ring-2 ring-teal-200'
                   : 'border-slate-300 bg-white hover:border-slate-400'
               }`}
             >
               <span
                 className={`text-sm font-medium ${
-                  format === key ? 'text-sky-700' : 'text-slate-600'
+                  format === key ? 'text-teal-700' : 'text-slate-600'
                 }`}
               >
                 {label}

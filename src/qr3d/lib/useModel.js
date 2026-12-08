@@ -7,7 +7,7 @@ export default function useModel(input) {
   const workerRef = useRef(null);
   const jobRef = useRef(0);
   const busyRef = useRef(false);
-  const [result, setResult] = useState({ input: null, model: null, error: null });
+  const [result, setResult] = useState({ input: null, model: null, lastModel: null, error: null });
   const [workerError, setWorkerError] = useState(null);
   const makeWorker = () => {
     const worker = new Worker(new URL('../geometry/geometry.worker.js', import.meta.url), { type: 'module' });
@@ -37,17 +37,18 @@ export default function useModel(input) {
     worker.onmessage = ({ data }) => {
       if (data.id !== jobRef.current) return;
       busyRef.current = false;
-      if (data.error) setResult({ input, model: null, error: data.error });
+      if (data.error) setResult((previous) => ({ input, model: null, lastModel: previous.lastModel, error: data.error }));
       else {
         data.model.parts = data.model.parts.map((p) => ({ ...p, mesh: revive(p.mesh) }));
         data.model.completeMesh = revive(data.model.completeMesh);
-        setResult({ input, model: data.model, error: null });
+        setResult({ input, model: data.model, lastModel: data.model, error: null });
       }
     };
     worker.postMessage({ id, input });
   }, [input]);
   return {
     model: result.input === input ? result.model : null,
+    previousModel: result.lastModel,
     error: workerError ?? (result.input === input ? result.error : null),
     pending: !!input && !workerError && result.input !== input,
   };

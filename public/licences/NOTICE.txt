@@ -1,9 +1,11 @@
-Atelier QR 3D — composants et polices
+Atelier d’impression Jami — composants et polices
 
 La géométrie des plaques est générée par le code de l’application.
 Les éventuels logos importés restent sous les droits de leurs auteurs.
 
 Polices effectivement embarquées :
+- Roboto (PDF) : Copyright Google Inc. — Apache 2.0. Voir Roboto-Apache-2.0.txt.
+- PT Serif (PDF) : Copyright ParaType Ltd. — OFL 1.1. Voir PT-Serif-OFL.txt.
 - Inter : Copyright 2016 The Inter Project Authors — OFL 1.1. Voir Inter-OFL.txt.
 - Archivo Black : Copyright 2017 The Archivo Black Project Authors — OFL 1.1. Voir Archivo-Black-OFL.txt.
 - Roboto Condensed : Copyright 2011 Google Inc. — le TTF embarqué référence Apache 2.0. Voir Roboto-Condensed-Apache-2.0.txt.

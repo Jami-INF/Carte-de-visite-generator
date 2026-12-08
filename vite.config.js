@@ -21,8 +21,8 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 //
 // Deux raisons de n'injecter cette CSP qu'au build, et que sur /qr-3d/ :
 //  - en dev, `connect-src 'none'` couperait le websocket HMR de Vite ;
-//  - le générateur de cartes charge ses polices chez fonts.gstatic.com
-//    (voir src/pdf/fonts.js), donc la même CSP le casserait.
+//  - le générateur de cartes lit ses TTF locaux via fetch : il aurait
+//    besoin de connect-src 'self'. La CSP stricte reste propre à la 3D.
 const CSP =
   "default-src 'self'; " +
   "script-src 'self' 'wasm-unsafe-eval'; " +

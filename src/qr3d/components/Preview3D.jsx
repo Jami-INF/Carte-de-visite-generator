@@ -27,7 +27,7 @@ export default function Preview3D({ parts, colors, size, info, attente = null })
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
         renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
         renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.shadowMap.type = THREE.PCFShadowMap;
         renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
         renderer.domElement.setAttribute('aria-label', 'Aperçu 3D. Faites glisser pour tourner ; utilisez les boutons pour voir la face ou le dos.');
         renderer.domElement.setAttribute('role', 'img');
@@ -65,12 +65,14 @@ export default function Preview3D({ parts, colors, size, info, attente = null })
           if (moving) invalidate();
         };
         controls.addEventListener('change', invalidate);
-        const fit = () => {
+        const fit = (preserveAngle = false) => {
           const vFov = camera.fov * Math.PI / 180;
           const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
           const distance = framing.radius / Math.sin(Math.min(vFov, hFov) / 2) * 1.05;
-          camera.up.copy(framing.up);
-          camera.position.copy(framing.direction.clone().normalize().multiplyScalar(distance));
+          const direction = preserveAngle && camera.position.distanceTo(controls.target) > 0
+            ? camera.position.clone().sub(controls.target).normalize() : framing.direction.clone().normalize();
+          if (!preserveAngle) camera.up.copy(framing.up);
+          camera.position.copy(direction.multiplyScalar(distance));
           controls.target.set(0, 0, 0);
           camera.lookAt(0, 0, 0);
           controls.update();
@@ -81,7 +83,7 @@ export default function Preview3D({ parts, colors, size, info, attente = null })
           renderer.setSize(w, h, false);
           camera.aspect = w / h;
           camera.updateProjectionMatrix();
-          fit();
+          fit(true);
         };
         const observer = new ResizeObserver(resize);
         observer.observe(host);
@@ -138,6 +140,7 @@ export default function Preview3D({ parts, colors, size, info, attente = null })
       bounds.union(geometry.boundingBox);
       const material = new THREE.MeshStandardMaterial({ color: part.role === 'dark' ? colors.dark : colors.light, roughness: 0.8, metalness: 0 });
       const mesh = new THREE.Mesh(geometry, material);
+      mesh.userData.role = part.role;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       group.add(mesh);
@@ -163,10 +166,20 @@ export default function Preview3D({ parts, colors, size, info, attente = null })
       shadowLight.shadow.normalBias = radius * 0.012;
       shadowLight.shadow.camera.updateProjectionMatrix();
     }
-    engine.framing.direction.set(...(view === 'dos' ? [0, -0.04, -1] : assembled ? [0.8, -2, 1.05] : view === 'face' ? [0, -0.01, 1] : [0.15, -0.6, 1]));
-    engine.framing.up.set(...(view === 'dos' || view === 'face' ? [0, 1, 0] : [0, 0, 1]));
-    engine.fit();
-  }, [parts, colors, state, view, info]);
+    if (engine.lastView !== view) {
+      engine.framing.direction.set(...(view === 'dos' ? [0, -0.04, -1] : assembled ? [0.8, -2, 1.05] : view === 'face' ? [0, -0.01, 1] : [0.15, -0.6, 1]));
+      engine.framing.up.set(...(view === 'dos' || view === 'face' ? [0, 1, 0] : [0, 0, 1]));
+      engine.fit();
+      engine.lastView = view;
+    } else engine.invalidate();
+  }, [parts, state, view, info]);
+
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    for (const mesh of engine.group.children) mesh.material.color.set(mesh.userData.role === 'dark' ? colors.dark : colors.light);
+    engine.invalidate();
+  }, [colors, parts, state]);
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#eeede7]">
@@ -182,6 +195,7 @@ export default function Preview3D({ parts, colors, size, info, attente = null })
       {state === 'pret' && size && <p className="pointer-events-none absolute left-3 top-3 rounded-lg bg-white/90 px-2 py-1 text-[11px] font-medium text-slate-600">{size}</p>}
       {state === 'pret' && parts?.length > 0 && <div className="absolute bottom-3 left-3 right-3 flex flex-wrap justify-center gap-1.5" role="group" aria-label="Vues du modèle">
         {[['presentation', info?.assembly ? 'Assemblé' : 'Perspective'], ['plateau', 'Sur le plateau'], ['face', 'Face'], ['dos', 'Dos']].map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)} className={`rounded-lg border px-3 py-1.5 text-xs font-medium shadow-sm transition ${view === key ? 'border-teal-700 bg-teal-800 text-white' : 'border-stone-200 bg-white/95 text-slate-600 hover:bg-white'}`}>{label}</button>)}
+        <button type="button" onClick={() => engineRef.current?.fit(true)} className="rounded-lg border border-stone-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm">Recentrer</button>
       </div>}
     </div>
   );

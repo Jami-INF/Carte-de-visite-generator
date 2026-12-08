@@ -5,7 +5,10 @@ import { FONTS } from '../text/fonts/index.js';
 import { createProject, USE_CASES } from './presets.js';
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const LIMIT = 3 * 1024 * 1024;
+// Deux images de 2 Mo encodées en base64, plus les métadonnées.
+export const PROJECT_MAX_BYTES = 8 * 1024 * 1024;
+export const ZONE_TEXT_LIMIT = 120;
+const IMAGE_MAX_LENGTH = 3 * 1024 * 1024;
 const isRecord = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const known = (value, source, fallback) => Object.hasOwn(source, value) ? value : fallback;
 
@@ -47,14 +50,15 @@ export function normalizeProject(raw) {
     if (!isRecord(zone)) continue;
     const z = next.zones[place];
     z.type = ['none', 'text', 'logo'].includes(zone.type) ? zone.type : 'none';
-    z.text = typeof zone.text === 'string' ? zone.text.slice(0, 60) : '';
+    z.text = typeof zone.text === 'string' ? zone.text.slice(0, ZONE_TEXT_LIMIT) : '';
+    if (typeof zone.autoSize === 'boolean') z.autoSize = zone.autoSize;
     z.font = FONTS.some((f) => f.id === zone.font) ? zone.font : DEFAULT_ZONE.font;
     for (const key of ['size', 'spacing', 'logoWidth', 'threshold', 'thicken']) {
       if (typeof zone[key] === 'number' && Number.isFinite(zone[key])) z[key] = zone[key];
     }
     z.invert = zone.invert === true;
     z.maskMode = ['auto', 'alpha', 'luminance'].includes(zone.maskMode) ? zone.maskMode : 'auto';
-    if (isRecord(zone.logo) && typeof zone.logo.dataUrl === 'string' && zone.logo.dataUrl.length <= LIMIT && /^data:image\/(png|jpeg|webp|svg\+xml)[;,]/.test(zone.logo.dataUrl)) {
+    if (isRecord(zone.logo) && typeof zone.logo.dataUrl === 'string' && zone.logo.dataUrl.length <= IMAGE_MAX_LENGTH && /^data:image\/(png|jpeg|webp|svg\+xml)[;,]/.test(zone.logo.dataUrl)) {
       z.logo = { name: String(zone.logo.name ?? 'logo').slice(0, 120), dataUrl: zone.logo.dataUrl };
     }
   }
@@ -64,11 +68,13 @@ export function normalizeProject(raw) {
 export function serializeProject(project) {
   const clean = normalizeProject(project);
   if (!clean.fields.keepPassword) clean.fields.password = '';
-  return JSON.stringify({ ...clean, format: 'jami-qr3d-project' }, null, 2);
+  const text = JSON.stringify({ ...clean, format: 'jami-qr3d-project' }, null, 2);
+  if (new TextEncoder().encode(text).length > PROJECT_MAX_BYTES) throw new Error('Projet trop volumineux (8 Mo maximum). Réduisez les images.');
+  return text;
 }
 
 export function parseProject(text) {
-  if (text.length > LIMIT) throw new Error('Projet trop volumineux (3 Mo maximum).');
+  if (new TextEncoder().encode(text).length > PROJECT_MAX_BYTES) throw new Error('Projet trop volumineux (8 Mo maximum).');
   let raw;
   try { raw = JSON.parse(text); } catch { throw new Error('Ce fichier JSON est illisible.'); }
   if (!isRecord(raw) || (raw.format !== 'jami-qr3d-project' && !raw.modelKind)) throw new Error('Choisissez un projet exporté depuis ce générateur.');

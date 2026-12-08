@@ -47,6 +47,16 @@ D'où l'accent mis sur :
 Minimaliste, Moderne, Élégant, Contraste, Bandeau, Bicolore, Ligne, Cadre.
 Couleur d'accent libre, logo importable, QR code vCard ou lien web.
 
+Le parcours se déroule en trois étapes : choisir un style, personnaliser les
+informations, puis ajuster et exporter. Le style, les couleurs, le logo et les
+informations restent modifiables depuis la dernière étape. La planche A4 est proposée par défaut
+pour une nouvelle carte ; les anciens projets conservent leur format.
+Les champs ne s’effacent jamais au clic. Les adresses invalides sont signalées
+près des champs et empêchent de télécharger un PDF trompeur.
+Les TTF Roboto et PT Serif sont livrés avec le site : aucun service de polices
+externe n’est appelé. Un seul PDF alimente l’aperçu et le téléchargement ; le
+lien « Ouvrir l’aperçu » permet aussi de l’ouvrir dans le lecteur du navigateur.
+
 ---
 
 ## 2. Atelier QR 3D
@@ -59,24 +69,74 @@ libres. [Gamme, usages, estimations et prix proposés](docs/GAMME-QR3D.md).
 
 ### Parcours de préparation
 
-1. Choisir un usage : Avis clients, Wifi invités, Menu et tarifs, Accueil ou Création libre.
-2. Personnaliser le contenu, le texte ou le logo, les dimensions et les couleurs.
-3. Vérifier le modèle assemblé, sur le plateau, de face ou de dos ; scanner le QR agrandissable.
-4. Télécharger une image PNG pour validation et un dossier ZIP pour la fabrication.
+1. **Choisir l’objet** : présentoir sur socle, plaque murale, plaque aimantée,
+   plaque libre ou porte-clés. Un usage facultatif prépare le contenu de départ.
+2. **Ajouter le contenu** : type de QR, destination, texte, police et logo.
+3. **Ajuster et exporter** : objet, taille, finition et couleurs restent
+   directement modifiables autour de l’aperçu. Le contenu se modifie sur place.
+
+Les dimensions communes, les textes, le logo et les couleurs sont conservés
+lors d’un changement d’objet. Les fixations propres au nouveau support sont
+initialisées ; si une plaque aimantée demande plus d’épaisseur, l’adaptation est
+signalée. Un raccourci d’usage remplace les valeurs de démonstration et conserve
+le contenu personnalisé ainsi que l’objet choisi.
+
+La finition et les couleurs appartiennent à l’aspect ; la bordure et les
+arrondis disposent de leurs propres détails. L’épaisseur et les accessoires
+restent près du choix d’objet. Seuls les paramètres de tranchage et de QR
+techniques sont regroupés dans « Réglages de fabrication ».
+
+Sur ordinateur, l’aperçu accompagne la création. Sur mobile, « Aperçu » ouvre
+une fenêtre pendant la saisie sans changer d’étape. La dernière page présente
+la vérification du QR avant le panneau de téléchargement ; la barre fixe
+télécharge réellement le dossier. Pour les liens, l’adresse est affichée et peut
+être ouverte ou copiée, y compris depuis le téléphone utilisé pour créer le QR.
+
+Les champs incomplets n’affichent pas d’erreur avant interaction ou tentative
+de continuation. L’export attend toujours un modèle à jour. Pendant un calcul,
+le dernier modèle reste affiché avec un libellé explicite ; les changements de
+couleur ne réinitialisent pas la caméra. « Recentrer » ajuste le cadrage.
 
 Une référence nomme les fichiers de chaque commande. Les projets se
 sauvegardent dans le navigateur et s’exportent en JSON pour être repris ou
 réimprimés. Les exemples utilisent des données fictives, à remplacer avant
 fabrication d’une commande.
 
+Les textes de décoration sont limités à 120 caractères par zone, avec
+conservation des retours à la ligne et du choix de taille automatique ou
+manuelle. Les projets QR 3D acceptent jusqu’à 8 Mo, pour permettre de reprendre
+les deux images de 2 Mo encodées en base64. Les cartes ont leur propre format
+de projet JSON, limité à 4 Mo ; les formats ne sont pas interchangeables.
+
+### Projets et historique communs aux deux outils
+
+- **Mes projets** conserve plusieurs copies nommées dans IndexedDB sur cet
+  appareil. Chaque outil affiche ses propres créations ; ouvrir et dupliquer
+  une copie ne remplace pas les autres.
+- Le **brouillon** courant continue de se sauvegarder automatiquement dans
+  localStorage. Un échec de sauvegarde est visible ; les fichiers JSON restent
+  utilisables pour transférer ou conserver les créations ailleurs.
+- **Annuler / Rétablir** conserve jusqu’à 30 actions pendant la session. Les
+  frappes rapprochées dans un même champ sont regroupées. L’historique n’est
+  pas restauré au rechargement.
+- **Fichier** regroupe l’import, l’export d’une copie et une nouvelle création.
+  Une copie enregistrée dans « Mes projets » est un instantané : pour garder
+  une nouvelle version, enregistrer une nouvelle copie.
+- Les étapes utilisent l’historique du navigateur : Précédent et Suivant
+  retrouvent l’étape et sa saisie. Le titre de la page et le focus suivent
+  l’étape courante. L’aperçu rapide revient au formulaire à sa fermeture.
+
+L’exclusion du mot de passe wifi par défaut s’applique aussi à la bibliothèque.
+Supprimer les données du navigateur efface les brouillons et les projets locaux.
+
 ### Modèles
 
 | Objet | Forme et usage |
 | --- | --- |
-| Plaque | Coins arrondis, bordure réglable, fixation libre |
-| Chevalet | Plaque remplaçable, socle à rampes incliné vers l’arrière, zone d’insertion hors du QR |
-| Aimant | Un ou deux logements, avec jeu diamétral et fond minimum vérifiés |
-| Murale | Deux trous séparés du champ QR et des textes |
+| Plaque libre | Coins arrondis, bordure réglable, fixation libre |
+| Présentoir sur socle | Plaque remplaçable, socle à rampes incliné vers l’arrière, zone d’insertion hors du QR |
+| Plaque aimantée | Un ou deux logements, avec jeu diamétral et fond minimum vérifiés |
+| Plaque murale | Deux trous séparés du champ QR et des textes |
 | Porte-clés | Languette arrondie et percée ; contenu court conseillé |
 
 La largeur peut rester fixe quand le contenu change. La taille des modules
@@ -185,6 +245,8 @@ paramètres invalides, la topologie, les volumes, les fichiers, les profils
 d’usage, les couches et la confidentialité des projets. Un contrôle de
 fermeture seul ne suffit pas : les modèles finaux utilisent aussi une
 vérification de deux faces par arête et des triangles non dégénérés.
+Les contrôles de parcours couvrent aussi la fidélité des projets, les limites
+d’images, les URL de cartes invalides et l’historique d’annulation.
 
 Pour le contrôle externe facultatif, avec l’environnement CAO installé :
 
@@ -208,6 +270,8 @@ charge son moteur PDF à la demande ; three.js ne concerne que la page 3D.
 
 ```text
 src/lib/qr/            Contenus et matrice QR partagés
+src/lib/               Projets de cartes et bibliothèque locale IndexedDB
+src/hooks/             Délai de saisie et historique Annuler/Rétablir
 src/pdf/               Document et huit modèles de cartes
 src/qr3d/geometry/     Profils, validation, moteur Manifold et Web Worker
 src/qr3d/lib/          Usages, projets, confidentialité et contraste
