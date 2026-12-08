@@ -1,39 +1,64 @@
 import { zipSync, strToU8 } from 'fflate';
 
-// Écriture de 3MF : une archive ZIP contenant un modèle XML.
+// Écriture de 3MF pour Bambu Studio.
 //
-// La géométrie et les matériaux suivent la norme 3MF Consortium. Mais
-// Bambu Studio IGNORE les `<basematerials>` de la norme : sans rien de
-// plus, il pose toutes les pièces sur le filament 1 et les deux couleurs
-// se confondent à l'ouverture.
+// CE QUI A ÉTÉ APPRIS À LA DURE, en comparant avec de vrais projets exportés
+// par Bambu Studio pour une A1 :
 //
-// On ajoute donc `Metadata/model_settings.config`, le fichier que Bambu
-// lit réellement pour l'affectation des extrudeurs. L'index y est
-// 1-BASED, contrairement au `pindex` de la norme qui est 0-based.
+// 1. Bambu IGNORE les `<basematerials>` de la norme 3MF.
+// 2. Il ne lit `Metadata/model_settings.config` et `project_settings.config`
+//    QUE si `<metadata name="Application">` commence par « BambuStudio- ».
+//    C'est de là qu'il tire sa version de générateur, et c'est cette valeur
+//    qui autorise la lecture de la configuration. Sans elle, le fichier est
+//    chargé « géométrie seule » et toutes les pièces tombent sur le
+//    filament 1 — la plaque s'ouvre uniformément grise.
+// 3. Ce marqueur seul ne suffit pas : il faut aussi l'espace de noms
+//    BambuStudio, l'extension « production » (`requiredextensions="p"` et
+//    les `p:UUID`) et un bloc `<plate>`.
 //
-// On écrit aussi `Metadata/project_settings.config`, qui porte les
-// couleurs : sans lui, les deux filaments arrivent à la teinte par défaut
-// du profil et la plaque s'ouvre uniformément grise, même quand les
-// extrudeurs sont bien affectés.
-//
-// Les clés et leurs valeurs sont relevées sur un vrai projet exporté par
-// Bambu Studio pour une A1 à buse 0,4 — pas devinées. Le fichier est
-// volontairement PARTIEL : tout ce qu'il ne nomme pas reste au profil de
-// celui qui ouvre. En contrepartie, il fixe bien le profil imprimante sur
-// l'A1 0,4, qui est la machine de ce projet.
+// Le marqueur « BambuStudio- » est donc un ESTAMPILLE DE FORMAT, exigée par
+// le lecteur, pas une revendication de paternité : notre nom reste dans
+// `Designer` et `Title`.
 
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>
+ <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+ <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>
 </Types>
 `;
 
 const RELS = `<?xml version="1.0" encoding="UTF-8"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>
+ <Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>
 </Relationships>
 `;
+
+// Version relevée sur les projets Bambu Studio de cette machine : c'est une
+// valeur que ce lecteur accepte. Elle n'est lue que comme numéro de
+// générateur.
+const ESTAMPILLE = 'BambuStudio-02.08.02.61';
+
+const SLICE_INFO = `<?xml version="1.0" encoding="UTF-8"?>
+<config>
+  <header>
+    <header_item key="X-BBL-Client-Type" value="slicer"/>
+    <header_item key="X-BBL-Client-Version" value="02.08.02.61"/>
+  </header>
+</config>
+`;
+
+// Matrice identité au format attendu par Bambu (4x4, ligne par ligne).
+// Deux conventions coexistent, et les confondre donne une matrice
+// dégénérée : le `transform` 3MF est 4x3 (12 valeurs), le `matrix` des
+// métadonnées Bambu est 4x4 (16 valeurs).
+const IDENTITE_4X4 = '1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1';
+const IDENTITE_4X3 = '1 0 0 0 1 0 0 0 1 0 0 0';
+
+// UUID déterministes : l'export d'un même modèle doit donner le même
+// fichier, octet pour octet. Seule l'unicité dans le paquet importe.
+// Chaque élément a le sien : un objet, son composant et l'item du build
+// sont trois choses distinctes, et Bambu leur donne trois UUID.
+const uuid = (n) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
 
 const escapeXml = (s) =>
   String(s).replace(
@@ -41,8 +66,6 @@ const escapeXml = (s) =>
     (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c],
   );
 
-// Le 3MF veut des sommets indexés. La déduplication divise aussi la taille
-// du fichier par trois environ : chaque sommet d'une boîte est partagé.
 function indexMesh(mesh) {
   const map = new Map();
   const vertices = [];
@@ -80,7 +103,7 @@ function objectXml(mesh, id, materialIndex, name) {
   }
 
   return (
-    `<object id="${id}" type="model" pid="1" pindex="${materialIndex}" name="${escapeXml(name)}">` +
+    `<object id="${id}" p:UUID="${uuid(id)}" type="model" pid="1" pindex="${materialIndex}" name="${escapeXml(name)}">` +
     `<mesh><vertices>${vx.join('')}</vertices>` +
     `<triangles>${tr.join('')}</triangles></mesh></object>`
   );
@@ -88,7 +111,7 @@ function objectXml(mesh, id, materialIndex, name) {
 
 /**
  * @param parts  [{ mesh, role }] — `role` pointe vers une couleur
- * @param colors { light, dark, neutral }
+ * @param colors { light, dark }
  */
 export function partsTo3mf(parts, colors) {
   if (!/^#[a-f\d]{6}$/i.test(colors.light ?? '') || !/^#[a-f\d]{6}$/i.test(colors.dark ?? '')) throw new Error('Couleur de filament invalide.');
@@ -102,65 +125,79 @@ export function partsTo3mf(parts, colors) {
     .join('');
 
   const objects = [];
-  const items = [];
   const components = [];
-  // Ce qui servira à écrire les affectations d'extrudeur, en 1-based.
-  const assemblees = []; // { id, nom, extruder }
-  const annexes = [];    // { id, nom, extruder }
+  const assemblees = []; // pièces du QR, réunies en un objet
+  const annexes = [];    // pièces imprimées à part (socle)
   let id = 2; // 1 est pris par <basematerials>
 
   for (const part of parts) {
     if (!part.mesh || part.mesh.isEmpty) continue;
-    // Une pièce annexe (socle) prend la couleur claire par défaut : elle
-    // s'imprime de toute façon dans un travail séparé.
+    // Une pièce annexe (socle) prend la couleur claire : elle s'imprime de
+    // toute façon dans un travail séparé.
     const sombre = part.role === 'dark';
-    const materialIndex = sombre ? 1 : 0;
-    objects.push(objectXml(part.mesh, id, materialIndex, part.mesh.name));
+    objects.push(objectXml(part.mesh, id, sombre ? 1 : 0, part.mesh.name));
     const fiche = { id, nom: part.mesh.name, extruder: sombre ? 2 : 1 };
-    if (part.role === 'neutral') { items.push(`<item objectid="${id}"/>`); annexes.push(fiche); }
-    else { components.push(`<component objectid="${id}"/>`); assemblees.push(fiche); }
+    if (part.role === 'neutral') annexes.push(fiche);
+    else { components.push(`<component objectid="${id}" p:UUID="${uuid(100 + id)}" transform="${IDENTITE_4X3}"/>`); assemblees.push(fiche); }
     id++;
   }
 
-  // Les couleurs sont les composants d'UN objet : un lecteur 3MF peut
-  // déplacer les items du build indépendamment, mais doit conserver les
-  // positions relatives des composants (Core § 3.4 et 4.2).
+  // Les deux couleurs sont les composants d'UN objet : leurs positions
+  // relatives sont ainsi préservées par tout lecteur 3MF.
   let idAssemblage = null;
   if (components.length) {
     idAssemblage = id;
-    objects.push(`<object id="${id}" type="model" name="QR code assemblé"><components>${components.join('')}</components></object>`);
-    items.unshift(`<item objectid="${id}"/>`);
+    objects.push(`<object id="${id}" p:UUID="${uuid(id)}" type="model" name="QR code assemblé"><components>${components.join('')}</components></object>`);
     id++;
+  }
+
+  const instances = [];
+  const items = [];
+  if (idAssemblage != null) {
+    items.push(`<item objectid="${idAssemblage}" p:UUID="${uuid(900 + idAssemblage)}" transform="${IDENTITE_4X3}" printable="1"/>`);
+    instances.push(idAssemblage);
+  }
+  for (const a of annexes) {
+    items.push(`<item objectid="${a.id}" p:UUID="${uuid(900 + a.id)}" transform="${IDENTITE_4X3}" printable="1"/>`);
+    instances.push(a.id);
   }
 
   const model =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<model unit="millimeter" xml:lang="fr-FR" ` +
-    `xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">` +
+    `xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" ` +
+    `xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" ` +
+    `xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" ` +
+    `requiredextensions="p">` +
+    // Estampille de format : sans elle, Bambu ignore toute la configuration.
+    `<metadata name="Application">${ESTAMPILLE}</metadata>` +
+    `<metadata name="BambuStudio:3mfVersion">1</metadata>` +
+    `<metadata name="Designer">Atelier QR 3D</metadata>` +
+    `<metadata name="Title">QR code imprimable</metadata>` +
     `<resources><basematerials id="1">${bases}</basematerials>` +
     objects.join('') +
-    `</resources><build>${items.join('')}</build></model>\n`;
+    `</resources><build p:UUID="${uuid(999)}">${items.join('')}</build></model>\n`;
 
   return zipSync(
     {
       '[Content_Types].xml': strToU8(CONTENT_TYPES),
       '_rels/.rels': strToU8(RELS),
       '3D/3dmodel.model': strToU8(model),
-      'Metadata/model_settings.config': strToU8(modelSettingsXml({ idAssemblage, assemblees, annexes })),
+      'Metadata/model_settings.config': strToU8(modelSettingsXml({ idAssemblage, assemblees, annexes, instances })),
       'Metadata/project_settings.config': strToU8(projectSettingsJson(palette)),
+      'Metadata/slice_info.config': strToU8(SLICE_INFO),
     },
     { level: 6 },
   );
 }
 
 /**
- * Affectation des extrudeurs telle que Bambu Studio la lit.
+ * Affectation des extrudeurs, plus le bloc `<plate>` que Bambu attend.
  *
- * Un objet assemblé porte ses pièces en `<part>`, chacune avec son propre
- * extrudeur ; un objet seul (le socle) porte directement le sien. L'index
- * est 1-based : `1` est le premier filament, et `0` n'est pas utilisé.
+ * L'index d'extrudeur est 1-BASED, contrairement au `pindex` de la norme
+ * 3MF qui est 0-based. `<part id>` reprend l'`objectid` du composant.
  */
-function modelSettingsXml({ idAssemblage, assemblees, annexes }) {
+function modelSettingsXml({ idAssemblage, assemblees, annexes, instances }) {
   const bloc = [];
 
   if (idAssemblage != null && assemblees.length) {
@@ -168,6 +205,7 @@ function modelSettingsXml({ idAssemblage, assemblees, annexes }) {
       .map((p) =>
         `<part id="${p.id}" subtype="normal_part">` +
         `<metadata key="name" value="${escapeXml(p.nom)}"/>` +
+        `<metadata key="matrix" value="${IDENTITE_4X4}"/>` +
         `<metadata key="extruder" value="${p.extruder}"/>` +
         `</part>`,
       )
@@ -175,9 +213,8 @@ function modelSettingsXml({ idAssemblage, assemblees, annexes }) {
     bloc.push(
       `<object id="${idAssemblage}">` +
       `<metadata key="name" value="QR code assemblé"/>` +
-      // L'extrudeur de l'objet sert de repli : il doit désigner le fond
-      // clair, pas les modules, pour qu'une lecture partielle ne teinte pas
-      // toute la plaque en sombre.
+      // Repli : il doit désigner le fond clair, pour qu'une lecture
+      // partielle ne teinte pas toute la plaque en sombre.
       `<metadata key="extruder" value="1"/>` +
       parties +
       `</object>`,
@@ -193,23 +230,38 @@ function modelSettingsXml({ idAssemblage, assemblees, annexes }) {
     );
   }
 
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<config>${bloc.join('')}</config>\n`;
+  const plateau =
+    `<plate>` +
+    `<metadata key="plater_id" value="1"/>` +
+    `<metadata key="plater_name" value=""/>` +
+    `<metadata key="locked" value="false"/>` +
+    instances
+      .map((objectId, i) =>
+        `<model_instance>` +
+        `<metadata key="object_id" value="${objectId}"/>` +
+        `<metadata key="instance_id" value="${i}"/>` +
+        `</model_instance>`,
+      )
+      .join('') +
+    `</plate>`;
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<config>${bloc.join('')}${plateau}</config>\n`;
 }
 
 /**
  * Réglages de projet, réduits à ce qui détermine les filaments.
  *
- * Les noms de clés et le format des valeurs viennent d'un projet réellement
- * exporté par Bambu Studio pour une A1 à buse 0,4 ; les tableaux ont une
- * entrée par filament, dans l'ordre des extrudeurs (donc index 0 = filament
- * 1 de `model_settings.config`).
+ * Noms de clés et formats relevés sur un projet réellement exporté par
+ * Bambu Studio pour une A1 à buse 0,4. Les tableaux ont une entrée par
+ * filament, dans l'ordre des extrudeurs : l'index 0 est le filament 1 de
+ * `model_settings.config`. Le fichier est volontairement PARTIEL — tout ce
+ * qu'il ne nomme pas reste au profil de celui qui ouvre.
  */
 function projectSettingsJson(palette) {
   const pour_chaque = (valeur) => palette.map(() => valeur);
   return JSON.stringify(
     {
       from: 'project',
-      // Une entrée par filament : c'est ce tableau qui donne leur nombre.
       filament_colour: palette.map((p) => p.color.toUpperCase()),
       filament_multi_colour: palette.map((p) => p.color.toUpperCase()),
       filament_type: pour_chaque('PLA'),

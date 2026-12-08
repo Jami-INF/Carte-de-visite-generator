@@ -92,6 +92,19 @@ await check('3MF : chaque pi\u00e8ce porte son extrudeur, en 1-based', async () 
   assert.deepEqual(reglages.filament_colour, [DEFAULT_COLORS.light.toUpperCase(), DEFAULT_COLORS.dark.toUpperCase()]);
   assert.equal(reglages.filament_colour.length, reglages.filament_type.length);
   assert.equal(reglages.printer_settings_id, 'Bambu Lab A1 0.4 nozzle');
+
+  // Le verrou : Bambu Studio ne lit Metadata/*.config QUE si l application
+  // declaree commence par BambuStudio-. Sans cette estampille, tout ce qui
+  // precede est ignore et la plaque s ouvre unie.
+  assert.match(modele, /<metadata name="Application">BambuStudio-/);
+  assert.match(modele, /xmlns:p="http:\/\/schemas\.microsoft\.com\/3dmanufacturing\/production\/2015\/06"/);
+  assert.match(modele, /requiredextensions="p"/);
+  assert.match(modele, /<metadata name="BambuStudio:3mfVersion">1<\/metadata>/);
+  // Un bloc plate est attendu : son absence fait planter le chargeur.
+  assert.match(strFromU8(zip['Metadata/model_settings.config']), /<plate>/);
+  // Les p:UUID sont uniques dans le paquet.
+  const uuids = [...modele.matchAll(/p:UUID="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(uuids).size, uuids.length, 'p:UUID duplique');
 });
 await check('texte long → plusieurs lignes, aucune plus large que la plaque', async () => {
   const largeur = 70;
